@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eu.kanade.presentation.browse.manga.ExtensionTrustAllDialog
 import eu.kanade.presentation.browse.manga.MangaExtensionScreen
 import eu.kanade.presentation.browse.manga.PrivateMangaExtensionUninstallDialog
 import eu.kanade.presentation.components.AppBar
@@ -31,24 +32,38 @@ fun mangaExtensionsTab(
     val context = LocalContext.current
 
     val updatesCount by extensionsViewModel.updatesCount.collectAsStateWithLifecycle()
+    val state by extensionsViewModel.state.collectAsStateWithLifecycle()
+    val untrustedCount = state.untrustedCount
     var privateExtensionToUninstall by remember { mutableStateOf<MangaExtension.Installed?>(null) }
+    var showTrustAllDialog by remember { mutableStateOf(false) }
 
     return TabContent(
         titleRes = AYMR.strings.label_manga_extensions,
         badgeNumber = updatesCount.takeIf { it > 0 },
         searchEnabled = true,
-        actions = listOf(
-            AppBar.OverflowAction(
-                title = stringResource(MR.strings.action_filter),
-                onClick = { navigator.push(MangaExtensionFilterRoute) },
-            ),
-            AppBar.OverflowAction(
-                title = stringResource(MR.strings.extensionStores),
-                onClick = { navigator.push(ExtensionStoresRoute(isManga = true)) },
-            ),
-        ),
+        actions = buildList {
+            if (untrustedCount > 0) {
+                add(
+                    AppBar.OverflowAction(
+                        title = stringResource(MR.strings.ext_trust_all, untrustedCount),
+                        onClick = { showTrustAllDialog = true },
+                    ),
+                )
+            }
+            add(
+                AppBar.OverflowAction(
+                    title = stringResource(MR.strings.action_filter),
+                    onClick = { navigator.push(MangaExtensionFilterRoute) },
+                ),
+            )
+            add(
+                AppBar.OverflowAction(
+                    title = stringResource(MR.strings.extensionStores),
+                    onClick = { navigator.push(ExtensionStoresRoute(isManga = true)) },
+                ),
+            )
+        },
         content = { contentPadding, _ ->
-            val state by extensionsViewModel.state.collectAsStateWithLifecycle()
 
             BackHandler(enabled = state.searchQuery != null) {
                 extensionsViewModel.search(null)
@@ -101,6 +116,17 @@ fun mangaExtensionsTab(
                     onDismissRequest = {
                         privateExtensionToUninstall = null
                     },
+                )
+            }
+
+            if (showTrustAllDialog && untrustedCount > 0) {
+                ExtensionTrustAllDialog(
+                    count = untrustedCount,
+                    onClickConfirm = {
+                        extensionsViewModel.trustAllUntrusted()
+                        showTrustAllDialog = false
+                    },
+                    onDismissRequest = { showTrustAllDialog = false },
                 )
             }
         },

@@ -321,6 +321,14 @@ class AnimeExtensionManager(
         trustExtension.trust(extension.pkgName, extension.versionCode, reason.signatureHash)
     }
 
+    fun trustAllUntrusted() {
+        val untrusted = notLoadedExtensionsMapFlow.value.values.mapNotNull { ext ->
+            val reason = ext.reason as? AnimeExtension.NotLoaded.Reason.Untrusted ?: return@mapNotNull null
+            Triple(ext.pkgName, ext.versionCode, reason.signatureHash)
+        }
+        trustExtension.trustAll(untrusted)
+    }
+
     private fun registerExtension(extension: AnimeExtension.Loaded) {
         loadedExtensionsMapFlow.value += extension
     }

@@ -824,6 +824,33 @@ fun ExtensionTrustDialog(
     )
 }
 
+@Composable
+fun ExtensionTrustAllDialog(
+    count: Int,
+    onClickConfirm: () -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    AlertDialog(
+        title = {
+            Text(text = stringResource(MR.strings.ext_trust_all_confirm_title, count))
+        },
+        text = {
+            Text(text = stringResource(MR.strings.ext_trust_all_confirm_message, count))
+        },
+        confirmButton = {
+            TextButton(onClick = onClickConfirm) {
+                Text(text = stringResource(MR.strings.ext_trust))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(MR.strings.action_cancel))
+            }
+        },
+        onDismissRequest = onDismissRequest,
+    )
+}
+
 /**
  * Confirms uninstalling a privately installed extension, laid out like the system package installer's prompt.
  */

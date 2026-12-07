@@ -226,6 +226,10 @@ class AnimeExtensionsViewModel(
         extensionManager.trust(extension)
     }
 
+    fun trustAllUntrusted() {
+        extensionManager.trustAllUntrusted()
+    }
+
     @Immutable
     data class State(
         val isLoading: Boolean = true,
@@ -236,6 +240,10 @@ class AnimeExtensionsViewModel(
         val searchQuery: String? = null,
     ) {
         val isEmpty = items.isEmpty()
+        val untrustedCount: Int
+            get() = items.values.flatten().count {
+                (it.extension as? AnimeExtension.NotLoaded)?.reason is AnimeExtension.NotLoaded.Reason.Untrusted
+            }
     }
 }
 

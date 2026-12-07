@@ -10,11 +10,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.kanade.presentation.browse.anime.AnimeExtensionScreen
 import eu.kanade.presentation.browse.anime.PrivateAnimeExtensionUninstallDialog
+import eu.kanade.presentation.browse.manga.ExtensionTrustAllDialog
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
 import eu.kanade.tachiyomi.util.system.isPackageInstalled
-import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import mihon.core.navigation.AnimeExtensionDetailsRoute
 import mihon.core.navigation.AnimeExtensionFilterRoute
 import mihon.core.navigation.ExtensionStoresRoute
@@ -32,26 +33,40 @@ fun animeExtensionsTab(
     val context = LocalContext.current
 
     val updatesCount by extensionsViewModel.updatesCount.collectAsStateWithLifecycle()
+    val state by extensionsViewModel.state.collectAsStateWithLifecycle()
+    val untrustedCount = state.untrustedCount
     var privateExtensionToUninstall by remember { mutableStateOf<AnimeExtension.Installed?>(null) }
+    var showTrustAllDialog by remember { mutableStateOf(false) }
 
     return TabContent(
         titleRes = AYMR.strings.label_anime_extensions,
         badgeNumber = updatesCount.takeIf { it > 0 },
         searchEnabled = true,
-        actions = persistentListOf(
-            AppBar.OverflowAction(
-                title = stringResource(MR.strings.action_filter),
-                onClick = {
-                    navigator.push(AnimeExtensionFilterRoute)
-                },
-            ),
-            AppBar.OverflowAction(
-                title = stringResource(MR.strings.extensionStores),
-                onClick = { navigator.push(ExtensionStoresRoute(isManga = false)) },
-            ),
-        ),
+        actions = buildList {
+            if (untrustedCount > 0) {
+                add(
+                    AppBar.OverflowAction(
+                        title = stringResource(MR.strings.ext_trust_all, untrustedCount),
+                        onClick = { showTrustAllDialog = true },
+                    ),
+                )
+            }
+            add(
+                AppBar.OverflowAction(
+                    title = stringResource(MR.strings.action_filter),
+                    onClick = {
+                        navigator.push(AnimeExtensionFilterRoute)
+                    },
+                ),
+            )
+            add(
+                AppBar.OverflowAction(
+                    title = stringResource(MR.strings.extensionStores),
+                    onClick = { navigator.push(ExtensionStoresRoute(isManga = false)) },
+                ),
+            )
+        }.toImmutableList(),
         content = { contentPadding, _ ->
-            val state by extensionsViewModel.state.collectAsStateWithLifecycle()
 
             BackHandler(enabled = state.searchQuery != null) {
                 extensionsViewModel.search(null)
@@ -104,6 +119,17 @@ fun animeExtensionsTab(
                     onDismissRequest = {
                         privateExtensionToUninstall = null
                     },
+                )
+            }
+
+            if (showTrustAllDialog && untrustedCount > 0) {
+                ExtensionTrustAllDialog(
+                    count = untrustedCount,
+                    onClickConfirm = {
+                        extensionsViewModel.trustAllUntrusted()
+                        showTrustAllDialog = false
+                    },
+                    onDismissRequest = { showTrustAllDialog = false },
                 )
             }
         },

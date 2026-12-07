@@ -27,11 +27,21 @@ class TrustMangaExtension(
     }
 
     fun trust(pkgName: String, versionCode: Long, signatureHash: String) {
-        preferences.trustedExtensions.getAndSet { exts ->
-            // Remove previously trusted versions
-            val removed = exts.filterNot { it.startsWith("$pkgName:") }.toMutableSet()
+        trustAll(listOf(Triple(pkgName, versionCode, signatureHash)))
+    }
 
-            removed.also { it += "$pkgName:$versionCode:$signatureHash" }
+    /**
+     * Batch-trusts all [extensions] (pkgName, versionCode, signatureHash) in a single preference
+     * write so the extension manager reloads once instead of once per extension.
+     */
+    fun trustAll(extensions: Collection<Triple<String, Long, String>>) {
+        if (extensions.isEmpty()) return
+        val prefixes = extensions.map { "${it.first}:" }
+        val newKeys = extensions.map { "${it.first}:${it.second}:${it.third}" }
+        preferences.trustedExtensions.getAndSet { exts ->
+            exts.filterNot { entry -> prefixes.any { entry.startsWith(it) } }.toMutableSet().apply {
+                addAll(newKeys)
+            }
         }
     }
 
