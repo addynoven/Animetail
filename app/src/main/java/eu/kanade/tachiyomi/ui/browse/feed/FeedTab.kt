@@ -30,8 +30,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import mihon.core.navigation.AnimeRoute
 import mihon.core.navigation.BrowseAnimeSourceRoute
+import mihon.core.navigation.BrowseMangaSourceRoute
 import mihon.core.navigation.HomeRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.MangaRoute
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
 import tachiyomi.i18n.MR
@@ -173,6 +175,26 @@ fun feedTab(
                         // KMK <--
                         onRefresh = screenModel::init,
                         getAnimeState = { anime -> screenModel.getManga(initialanime = anime) },
+                        onClickMangaSource = { source, savedSearch ->
+                            screenModel.sourcePreferences.lastUsedSource.set(source.id)
+                            navigator.push(
+                                BrowseMangaSourceRoute(
+                                    source.id,
+                                    listingQuery = savedSearch?.query ?: if (source.supportsLatest) {
+                                        tachiyomi.domain.source.manga.interactor.GetRemoteManga.QUERY_LATEST
+                                    } else {
+                                        tachiyomi.domain.source.manga.interactor.GetRemoteManga.QUERY_POPULAR
+                                    },
+                                ),
+                            )
+                        },
+                        onClickMangaEntry = { manga ->
+                            scope.launchIO {
+                                val local = screenModel.networkToLocalManga.await(manga)
+                                navigator.push(MangaRoute(local.id, true))
+                            }
+                        },
+                        getMangaState = { manga -> screenModel.getMangaEntry(initialManga = manga) },
                     )
                 }
             }

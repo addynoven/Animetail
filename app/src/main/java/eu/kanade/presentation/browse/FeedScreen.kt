@@ -32,7 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.browse.anime.components.AnimeSourceIcon
 import eu.kanade.presentation.browse.components.GlobalSearchCardRow
+import eu.kanade.presentation.browse.manga.components.GlobalMangaSearchCardRow
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
+import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import eu.kanade.tachiyomi.ui.browse.feed.FeedScreenState
 import kotlinx.collections.immutable.ImmutableList
@@ -41,6 +43,7 @@ import kotlinx.coroutines.delay
 import mihon.app.di.appGraph
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.source.anime.model.AnimeSource
 import tachiyomi.domain.source.anime.model.FeedSavedSearch
 import tachiyomi.domain.source.anime.model.SavedSearch
@@ -63,6 +66,8 @@ data class FeedItemUI(
     val title: String,
     val subtitle: String,
     val results: List<Anime>?,
+    val mangaSource: CatalogueSource? = null,
+    val mangaResults: List<Manga>? = null,
 )
 
 @Composable
@@ -80,6 +85,9 @@ fun FeedScreen(
     // KMK <--
     onRefresh: () -> Unit,
     getAnimeState: @Composable (Anime) -> State<Anime>,
+    onClickMangaSource: (CatalogueSource, SavedSearch?) -> Unit = { _, _ -> },
+    onClickMangaEntry: (Manga) -> Unit = {},
+    getMangaState: @Composable (Manga) -> State<Manga> = { remember(it) { mutableStateOf(it) } },
 ) {
     when {
         state.isLoading -> LoadingScreen()
@@ -120,7 +128,9 @@ fun FeedScreen(
                             title = item.title,
                             subtitle = item.subtitle,
                             onClick = {
-                                if (item.savedSearch != null && item.source != null) {
+                                if (item.mangaSource != null) {
+                                    onClickMangaSource(item.mangaSource, item.savedSearch)
+                                } else if (item.savedSearch != null && item.source != null) {
                                     onClickSavedSearch(item.savedSearch, item.source)
                                 } else if (item.source != null) {
                                     onClickSource(item.source)
@@ -135,6 +145,8 @@ fun FeedScreen(
                                 // KMK -->
                                 onLongClickManga = onLongClickManga,
                                 // KMK <--
+                                getMangaEntryState = getMangaState,
+                                onClickMangaEntry = onClickMangaEntry,
                             )
                         }
                     }
@@ -152,7 +164,22 @@ fun FeedItem(
     // KMK -->
     onLongClickManga: (Anime) -> Unit,
     // KMK <--
+    getMangaEntryState: @Composable ((Manga) -> State<Manga>) = { remember(it) { mutableStateOf(it) } },
+    onClickMangaEntry: (Manga) -> Unit = {},
 ) {
+    if (item.mangaSource != null) {
+        when {
+            item.mangaResults == null -> GlobalSearchLoadingResultItem()
+            item.mangaResults.isEmpty() -> GlobalSearchErrorResultItem(message = stringResource(MR.strings.no_results_found))
+            else -> GlobalMangaSearchCardRow(
+                titles = item.mangaResults,
+                getManga = getMangaEntryState,
+                onClick = onClickMangaEntry,
+                onLongClick = onClickMangaEntry,
+            )
+        }
+        return
+    }
     when {
         item.results == null -> {
             GlobalSearchLoadingResultItem()
