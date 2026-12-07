@@ -1,0 +1,66 @@
+# Feature decisions — from device testing (2026-12-07)
+
+Tested on realme RMX3461 (Android 13) with Komikku 1.14.2, TachiyomiJ2K 1.8.1,
+Yōkai 1.10.2, TachiyomiSY 1.13.2, Mihon 0.21.3, TachiyomiAZ 8.9.1.
+Verdicts below are the user's, not inferred.
+
+---
+
+## KEEP — build these
+
+| # | Feature | Source fork | Note |
+|---|---|---|---|
+| **G1** | Saved-search chips in source browse | Komikku | Loved. Data layer already exists; only the chip row is missing. |
+| G5 | Bulk favourite / multi-select in browse | Komikku | ✅ accepted |
+| G6 | Manga Feed / multi-source latest | Komikku | ✅ accepted (anime Feed already exists) |
+| G8 | Source-website suggestions strip | Komikku | ✅ accepted |
+| G9 | Docked Read/Resume button | Komikku | ✅ accepted |
+
+---
+
+## NOT DOING — reject, do not build
+
+| # | Feature | Why (user's reasoning) |
+|---|---|---|
+| **G2** | Lewd/NSFW library filter | Duplicates what extensions already provide; filters stacked on top of extension filters cause conflicts — precisely why Mihon stays clean and users stick with it. |
+| **G11** | NSFW quick-filter chips in Extensions/Browse | Same root problem, worse: the API does not mark entries as NSFW, so it depends entirely on extension metadata. In practice it lets NSFW through — a failed feature, not worth building. |
+| G15 | Staggered library grid | "Worst looking thing ever." |
+| G16 | Floating search bar | Worse than Mihon's normal search; Mihon's approach is the best of the group. |
+| — | TachiyomiJ2K as a design reference | Overall disliked. Fine as a *feature* source, not a UI one. |
+
+---
+
+## REVISIT LATER — not now, needs another look or a user decision
+
+| # | Feature | Status / where it actually is |
+|---|---|---|
+| G10 | Global progress banner | **Could not find it** — but it exists. `AppStateBanners` renders in the app-bar area while a library update, tracker sync, or backup restore runs. It is debounced 1s, so a small library finishes before the banner appears. Retest on a large library. |
+| G12 | Update-error screen | **Needs a failed update to have data.** It is a real persisted screen (own DB tables) at **More → Library update errors** (`MainActivity.kt:717`, `toLibraryUpdateErrors = true`), and each row can jump to migration. |
+| G13 | Drag & drop library sorting | **Not a long-press.** In J2K it is a sort mode: Library → Sort → **"Drag and drop"** (`LibrarySort.DragAndDrop`), then drag items. Retest with the sort mode selected. |
+| G14 | Recents page | **It is a bottom-nav tab**, not a menu item: `R.id.nav_recents`, with sub-tabs Summary / Ungrouped / History / Updates. If the bottom nav is hidden in Settings → Appearance, reach it from More. |
+| G17 | Collapsible category list | Found, works, but adds complexity. In J2K it defaults **off**. User wants to ask others before deciding; keep Mihon behaviour for now. |
+| G19 | Refresh interval for downloaded-storage entries | **Unverified.** No matching preference in Komikku 1.14.2 `LibraryPreferences`, `StoragePreferences` or `UpdatesPreferences`. Treat the README claim as unconfirmed. |
+| G20 | Dynamic shortcuts (resume last chapter) | Maybe — but only as an **opt-in setting**: choose default icon action vs shortcut, never forced. |
+| G21 | Fast browsing for large libraries | It is **a draggable fast-scroll thumb** (`FastScrollAnimateItem.kt`, `VerticalFastScroller.kt`), not a different data path. Real fix for huge libraries is query/index work, so this is a profiling task, not a feature to copy. |
+| G3 | Quick clean titles | Not tested yet (SY pass incomplete). |
+| G4 | Smart background | Not tested yet (SY pass incomplete). |
+| G7 | Merge multiple entries | Not tested yet (SY pass incomplete). |
+| G18 | Bulk import custom sources | Not tested yet (SY pass incomplete). |
+
+---
+
+## Answers to the open questions
+
+**"Other ways of doing fast browsing?"**
+Yes. Mihon/SY simply use lazy grids — adequate for most libraries. Komikku's answer is a
+draggable scrollbar. The actual cost in a 10k-entry library is the library query + per-item
+recomposition, so real wins come from: indexed queries, fewer state recompositions per tile,
+and paging. That is engineering, not a toggle — which is why it should not be copied blindly.
+
+**"What should I see for the downloaded-storage refresh interval?"**
+Nothing reliable in 1.14.2. Do not chase it.
+
+**"NSFW chips fail — is that the extension's fault?"**
+Yes. Content warnings come from extension metadata (`ContentWarning.NSFW`). If an extension does
+not set it, no client-side filter can know. Any library-level NSFW filter would silently miss
+entries — the same reason G2 is rejected.

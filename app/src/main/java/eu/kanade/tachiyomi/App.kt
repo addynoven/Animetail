@@ -27,6 +27,7 @@ import coil3.request.crossfade
 import coil3.util.DebugLogger
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.createGraphFactory
+import kotlinx.coroutines.launch
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.entries.anime.interactor.SetAnimeViewerFlags
@@ -420,6 +421,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 preference.set(BuildConfig.VERSION_CODE)
             },
         )
+        if (preference.get() >= BuildConfig.VERSION_CODE) {
+            Migrator.scope.launch {
+                migrations.filterIsInstance<mihon.core.migration.migrations.SetupDefaultExtensionStoresMigration>()
+                    .forEach { it(mihon.core.migration.MigrationContext(false, preference.get())) }
+            }
+        }
     }
 
     override fun newImageLoader(context: Context): ImageLoader {
