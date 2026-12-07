@@ -338,6 +338,7 @@ private val settingScreens: List<SearchableSettings> = listOf(
     SettingsDataScreen,
     SettingsSecurityScreen,
     SettingsPowerUserScreen,
+    SettingsEhScreen,
     SettingsAdvancedScreen,
 )
 

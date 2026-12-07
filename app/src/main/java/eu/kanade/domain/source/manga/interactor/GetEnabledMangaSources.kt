@@ -5,6 +5,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import exh.source.EHentaiSource
 import tachiyomi.domain.source.manga.model.Pin
 import tachiyomi.domain.source.manga.model.Pins
 import tachiyomi.domain.source.manga.model.Source
@@ -31,7 +32,12 @@ class GetEnabledMangaSources(
             repository.getMangaSources(),
         ) { pinnedSourceIds, enabledLanguages, (disabledSources, lastUsedSource, excludedFromDataSaver), sources ->
             sources
-                .filter { it.lang in enabledLanguages || it.id == LocalMangaSource.ID }
+                .filter {
+                    it.lang in enabledLanguages ||
+                        it.id == LocalMangaSource.ID ||
+                        it.id == EHentaiSource.EHENTAI_SOURCE_ID ||
+                        it.id == EHentaiSource.EXHENTAI_SOURCE_ID
+                }
                 .filterNot { it.id.toString() in disabledSources }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
                 .flatMap {

@@ -275,6 +275,7 @@ interface AppGraph : ViewModelGraph {
     val preferenceStore: PreferenceStore
     val basePreferences: BasePreferences
     val uiPreferences: UiPreferences
+    val exhPreferences: exh.source.ExhPreferences
     val readerPreferences: ReaderPreferences
     val playerPreferences: PlayerPreferences
     val gesturePreferences: GesturePreferences

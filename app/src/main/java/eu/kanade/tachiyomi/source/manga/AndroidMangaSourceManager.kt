@@ -9,12 +9,15 @@ import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.online.HttpSource
+import exh.source.EHentaiSource
+import exh.source.ExhPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -33,9 +36,13 @@ class AndroidMangaSourceManager(
     private val sourceRepository: MangaStubSourceRepository,
     private val localSource: LocalMangaSource,
     private val downloadManager: Lazy<MangaDownloadManager>,
+    private val exhPreferences: ExhPreferences,
 ) : MangaSourceManager {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val eHentaiSource by lazy { EHentaiSource(exhentai = false, exhPreferences = exhPreferences) }
+    private val exHentaiSource by lazy { EHentaiSource(exhentai = true, exhPreferences = exhPreferences) }
 
     /**
      * Null until the extensions have loaded, so that nothing observes the empty seed value.
@@ -50,19 +57,32 @@ class AndroidMangaSourceManager(
 
     init {
         scope.launchIO {
-            extensionManager.loadedExtensionsFlow
-                .collectLatest { extensions ->
-                    val mutableMap = ConcurrentHashMap<Long, MangaSource>(
-                        mapOf(LocalMangaSource.ID to localSource),
-                    )
-                    extensions.forEach { extension ->
-                        extension.sources.forEach {
-                            mutableMap[it.id] = it
-                            registerStubSource(StubMangaSource.from(it))
-                        }
-                    }
-                    sourcesMapFlow.value = mutableMap
+            combine(
+                extensionManager.loadedExtensionsFlow,
+                exhPreferences.enableEHentai().changes(),
+                exhPreferences.enableExhentai().changes(),
+            ) { extensions, ehEnabled, exEnabled ->
+                Triple(extensions, ehEnabled, exEnabled)
+            }.collectLatest { (extensions, ehEnabled, exEnabled) ->
+                val mutableMap = ConcurrentHashMap<Long, MangaSource>(
+                    mapOf(LocalMangaSource.ID to localSource),
+                )
+                if (ehEnabled) {
+                    mutableMap[eHentaiSource.id] = eHentaiSource
+                    registerStubSource(StubMangaSource.from(eHentaiSource))
                 }
+                if (exEnabled && exhPreferences.isLoggedIn()) {
+                    mutableMap[exHentaiSource.id] = exHentaiSource
+                    registerStubSource(StubMangaSource.from(exHentaiSource))
+                }
+                extensions.forEach { extension ->
+                    extension.sources.forEach {
+                        mutableMap[it.id] = it
+                        registerStubSource(StubMangaSource.from(it))
+                    }
+                }
+                sourcesMapFlow.value = mutableMap
+            }
         }
 
         scope.launchIO {

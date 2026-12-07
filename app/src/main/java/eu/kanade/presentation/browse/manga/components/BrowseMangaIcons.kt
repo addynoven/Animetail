@@ -19,6 +19,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.coil.InstalledExtensionIcon
 import eu.kanade.tachiyomi.data.coil.InstalledSourceIcon
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import exh.source.EHentaiSource
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Dangerous
 import mihon.icons.materialsymbols.rounded.Warning
@@ -47,6 +48,22 @@ fun MangaSourceIcon(
         source.id == LocalMangaSource.ID -> {
             Image(
                 painter = painterResource(R.mipmap.ic_local_source),
+                contentDescription = null,
+                modifier = modifier.then(defaultModifier),
+            )
+        }
+
+        source.id == EHentaiSource.EHENTAI_SOURCE_ID -> {
+            Image(
+                painter = painterResource(R.mipmap.ic_ehentai_source),
+                contentDescription = null,
+                modifier = modifier.then(defaultModifier),
+            )
+        }
+
+        source.id == EHentaiSource.EXHENTAI_SOURCE_ID -> {
+            Image(
+                painter = painterResource(R.mipmap.ic_exhentai_source),
                 contentDescription = null,
                 modifier = modifier.then(defaultModifier),
             )

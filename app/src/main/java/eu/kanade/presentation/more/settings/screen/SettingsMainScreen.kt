@@ -256,6 +256,12 @@ data object SettingsMainScreen : NavKey {
             screen = SettingsPowerUserScreen,
         ),
         Item(
+            titleRes = TLMR.strings.pref_category_ehentai,
+            subtitleRes = TLMR.strings.pref_ehentai_summary,
+            icon = MaterialSymbols.Rounded.Code,
+            screen = SettingsEhScreen,
+        ),
+        Item(
             titleRes = MR.strings.pref_category_advanced,
             subtitleRes = MR.strings.pref_advanced_summary,
             icon = MaterialSymbols.Rounded.Code,

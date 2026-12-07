@@ -318,6 +318,11 @@
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="false" />
 
+        <activity android:label="ExHentai Login"
+            android:name="exh.ui.login.EhLoginActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false" />
+
         <activity
             android:name="com.discord.socialsdk.AuthenticationActivity"
             android:exported="true"

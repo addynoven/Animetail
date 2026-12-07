@@ -622,4 +622,20 @@
     <string name="pref_horizontal_swipe_gesture">Horizontal swipe</string>
     <string name="horizontal_swipe_speed">Speed</string>
     <string name="horizontal_swipe_off">Off</string>
+    <!-- E-Hentai / ExHentai -->
+    <string name="pref_category_ehentai">E-Hentai</string>
+    <string name="pref_ehentai_summary">Built-in E-Hentai &amp; ExHentai sources</string>
+    <string name="pref_eh_enable_ehentai">Enable E-Hentai</string>
+    <string name="pref_eh_enable_ehentai_summary">Show the built-in E-Hentai source in Browse</string>
+    <string name="pref_eh_enable_exhentai">Enable ExHentai</string>
+    <string name="pref_eh_enable_exhentai_summary">Requires ExHentai account cookies</string>
+    <string name="pref_eh_login">Log in to ExHentai</string>
+    <string name="pref_eh_logout">Log out of ExHentai</string>
+    <string name="pref_eh_login_summary">Sign in via WebView to capture account cookies</string>
+    <string name="pref_eh_logged_in_as">Logged in (member %1$s) — tap to log out</string>
+    <string name="pref_eh_image_quality">Image resolution</string>
+    <string name="pref_eh_use_original_images">Use original images</string>
+    <string name="pref_eh_use_original_images_summary">Download full-size original images when available</string>
+    <string name="pref_eh_use_hah">Use Hentai@Home</string>
+    <string name="pref_eh_use_hah_summary">Prefer H@H network nodes for image loading</string>
 </resources>
