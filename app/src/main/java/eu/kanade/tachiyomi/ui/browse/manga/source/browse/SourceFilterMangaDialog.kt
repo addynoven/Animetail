@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,8 +22,13 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AdaptiveSheet
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.ui.browse.anime.source.browse.SavedSearchChipRow
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.core.common.preference.TriState
+import tachiyomi.domain.source.anime.model.SavedSearch
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.tail.TLMR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.CollapsibleBox
 import tachiyomi.presentation.core.components.HeadingItem
@@ -37,6 +46,12 @@ fun SourceFilterMangaDialog(
     onReset: () -> Unit,
     onFilter: () -> Unit,
     onUpdate: (FilterList) -> Unit,
+    savedSearches: ImmutableList<SavedSearch> = persistentListOf(),
+    onSave: (() -> Unit)? = null,
+    onSavedSearch: ((SavedSearch) -> Unit)? = null,
+    onSavedSearchPress: ((SavedSearch) -> Unit)? = null,
+    onUpdateSearch: ((SavedSearch) -> Unit)? = null,
+    onAddToFeed: ((SavedSearch) -> Unit)? = null,
 ) {
     val updateFilters = { onUpdate(filters) }
 
@@ -59,6 +74,15 @@ fun SourceFilterMangaDialog(
 
                     Spacer(modifier = Modifier.weight(1f))
 
+                    if (onSave != null) {
+                        IconButton(onClick = onSave) {
+                            Icon(
+                                imageVector = Icons.Default.Save,
+                                contentDescription = stringResource(MR.strings.action_save),
+                            )
+                        }
+                    }
+
                     Button(onClick = {
                         onFilter()
                         onDismissRequest()
@@ -67,6 +91,20 @@ fun SourceFilterMangaDialog(
                     }
                 }
                 HorizontalDivider()
+            }
+
+            if (onSavedSearch != null && onSavedSearchPress != null) {
+                item {
+                    SavedSearchChipRow(
+                        items = savedSearches,
+                        nameOf = { it.name },
+                        onSavedSearch = onSavedSearch,
+                        onSavedSearchPress = onSavedSearchPress,
+                        onSavedSearchPressDesc = stringResource(TLMR.strings.saved_searches_delete),
+                        onUpdateSearch = onUpdateSearch,
+                        onAddToFeed = onAddToFeed,
+                    )
+                }
             }
 
             items(filters) {

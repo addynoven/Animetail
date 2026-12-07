@@ -77,7 +77,9 @@ import tachiyomi.domain.items.episode.interactor.SetAnimeDefaultEpisodeFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
+import tachiyomi.domain.source.anime.interactor.InsertFeedSavedSearch
 import tachiyomi.domain.source.anime.model.EXHSavedSearch
+import tachiyomi.domain.source.anime.model.FeedSavedSearch
 import tachiyomi.domain.source.anime.model.SavedSearch
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.i18n.tail.TLMR
@@ -112,6 +114,7 @@ class BrowseAnimeSourceViewModel(
     uiPreferences: UiPreferences,
     private val deleteSavedSearchById: DeleteSavedSearchById,
     private val insertSavedSearch: InsertSavedSearch,
+    private val insertFeedSavedSearch: InsertFeedSavedSearch,
     private val getExhSavedSearch: GetExhSavedSearch,
     // SY <--
 ) : ViewModel() {
@@ -468,6 +471,64 @@ class BrowseAnimeSourceViewModel(
         state.update { it.copy(toolbarQuery = query) }
     }
 
+    fun toggleSelectionMode(newMode: Boolean? = null) {
+        state.update {
+            val mode = newMode ?: !it.selectionMode
+            it.copy(
+                selectionMode = mode,
+                selection = if (mode) it.selection else emptySet(),
+            )
+        }
+    }
+
+    fun toggleSelection(animeId: Long) {
+        state.update {
+            val next = if (animeId in it.selection) it.selection - animeId else it.selection + animeId
+            it.copy(selection = next, selectionMode = next.isNotEmpty() || it.selectionMode)
+        }
+    }
+
+    fun selectAll(ids: List<Long>) {
+        state.update { it.copy(selection = it.selection + ids, selectionMode = true) }
+    }
+
+    fun reverseSelection(ids: List<Long>) {
+        state.update {
+            val next = ids.filterNot { id -> id in it.selection }.toSet()
+            it.copy(selection = next)
+        }
+    }
+
+    fun bulkAddToLibrary(loadedAnime: List<Anime>) {
+        val selectedIds = state.value.selection
+        if (selectedIds.isEmpty()) return
+        val targets = loadedAnime.filter { it.id in selectedIds && !it.favorite }
+        state.update { it.copy(isBulkRunning = true) }
+        viewModelScope.launchIO {
+            try {
+                val categories = getCategories()
+                val defaultCategoryId = libraryPreferences.defaultAnimeCategory.get()
+                val defaultCategory = categories.find { it.id == defaultCategoryId.toLong() }
+                targets.forEach { anime ->
+                    if (defaultCategory != null) {
+                        moveAnimeToCategories(anime, defaultCategory)
+                    } else {
+                        moveAnimeToCategories(anime)
+                    }
+                    setAnimeDefaultEpisodeFlags.await(anime)
+                    addTracks.bindEnhancedTrackers(anime, source)
+                    val updated = anime.copy(
+                        favorite = true,
+                        dateAdded = Instant.now().toEpochMilli(),
+                    )
+                    updateAnime.await(updated.toAnimeUpdate())
+                }
+            } finally {
+                state.update { it.copy(isBulkRunning = false, selectionMode = false, selection = emptySet()) }
+            }
+        }
+    }
+
     sealed class Listing(open val query: String?, open val filters: FilterList) {
         data object Popular : Listing(
             query = GetRemoteAnime.QUERY_POPULAR,
@@ -525,6 +586,9 @@ class BrowseAnimeSourceViewModel(
         val savedSearches: ImmutableList<EXHSavedSearch> = persistentListOf(),
         val filterable: Boolean = true,
         // SY <--
+        val selectionMode: Boolean = false,
+        val selection: Set<Long> = emptySet(),
+        val isBulkRunning: Boolean = false,
     ) {
         val isUserQuery get() = listing is Listing.Search && !listing.query.isNullOrEmpty()
     }
@@ -636,6 +700,44 @@ class BrowseAnimeSourceViewModel(
     fun deleteSearch(savedSearchId: Long) {
         viewModelScope.launchNonCancellable {
             deleteSavedSearchById.await(savedSearchId)
+        }
+    }
+
+    fun updateSavedSearch(search: EXHSavedSearch, onDone: (StringResource) -> Unit) {
+        val source = source as? AnimeCatalogueSource ?: return
+        viewModelScope.launchNonCancellable {
+            val query = state.value.toolbarQuery?.takeUnless {
+                it.isBlank() || it == GetRemoteAnime.QUERY_POPULAR || it == GetRemoteAnime.QUERY_LATEST
+            }?.trim()
+            val filterList = state.value.filters.ifEmpty { source.getFilterList() }
+            deleteSavedSearchById.await(search.id)
+            insertSavedSearch.await(
+                SavedSearch(
+                    id = -1,
+                    source = source.id,
+                    name = search.name,
+                    query = query,
+                    filtersJson = runCatching {
+                        filterSerializer.serialize(filterList).ifEmpty { null }?.let { Json.encodeToString(it) }
+                    }.getOrNull(),
+                ),
+            )
+            withUIContext { onDone(TLMR.strings.saved_search_updated) }
+        }
+    }
+
+    fun addSavedSearchToFeed(search: EXHSavedSearch, onDone: (StringResource) -> Unit) {
+        viewModelScope.launchNonCancellable {
+            insertFeedSavedSearch.await(
+                FeedSavedSearch(
+                    id = -1,
+                    source = source.id,
+                    savedSearch = search.id,
+                    global = true,
+                    feedOrder = 0,
+                ),
+            )
+            withUIContext { onDone(TLMR.strings.saved_search_added_to_feed) }
         }
     }
     // EXH <--

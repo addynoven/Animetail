@@ -18,6 +18,7 @@ import eu.kanade.presentation.library.components.EntryListItem
 import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeCover
+import tachiyomi.presentation.core.components.VerticalFastScroller
 import tachiyomi.presentation.core.util.plus
 
 @Composable
@@ -28,38 +29,47 @@ fun BrowseAnimeSourceList(
     contentPadding: PaddingValues,
     onAnimeClick: (Anime) -> Unit,
     onAnimeLongClick: (Anime) -> Unit,
+    fastScrollerEnabled: Boolean = false,
+    selection: Set<Long> = emptySet(),
 ) {
     val sourceListState = rememberLazyListState()
     BoxWithConstraints {
         val density = LocalDensity.current
         val containerHeightPx = with(density) { this@BoxWithConstraints.maxHeight.roundToPx() }
 
-        LazyColumn(
-            state = sourceListState,
-            contentPadding = contentPadding + PaddingValues(vertical = 8.dp),
+        VerticalFastScroller(
+            listState = sourceListState,
+            thumbAllowed = { fastScrollerEnabled },
+            topContentPadding = contentPadding.calculateTopPadding(),
         ) {
-            item {
-                if (animeList.loadState.prepend is LoadState.Loading) {
-                    BrowseSourceLoadingItem()
+            LazyColumn(
+                state = sourceListState,
+                contentPadding = contentPadding + PaddingValues(vertical = 8.dp),
+            ) {
+                item {
+                    if (animeList.loadState.prepend is LoadState.Loading) {
+                        BrowseSourceLoadingItem()
+                    }
                 }
-            }
 
-            items(count = animeList.itemCount) { index ->
-                val anime by animeList[index]?.collectAsState() ?: return@items
-                BrowseAnimeSourceListItem(
-                    anime = anime,
-                    onClick = { onAnimeClick(anime) },
-                    onLongClick = { onAnimeLongClick(anime) },
-                    entries = entries,
-                    containerHeight = containerHeightPx - topBarHeight,
-                )
-            }
+                items(count = animeList.itemCount) { index ->
+                    val anime by animeList[index]?.collectAsState() ?: return@items
+                    BrowseAnimeSourceListItem(
+                        anime = anime,
+                        onClick = { onAnimeClick(anime) },
+                        onLongClick = { onAnimeLongClick(anime) },
+                        entries = entries,
+                        containerHeight = containerHeightPx - topBarHeight,
+                        isSelected = anime.id in selection,
+                    )
+                }
 
-            item {
-                if (animeList.loadState.refresh is LoadState.Loading ||
-                    animeList.loadState.append is LoadState.Loading
-                ) {
-                    BrowseSourceLoadingItem()
+                item {
+                    if (animeList.loadState.refresh is LoadState.Loading ||
+                        animeList.loadState.append is LoadState.Loading
+                    ) {
+                        BrowseSourceLoadingItem()
+                    }
                 }
             }
         }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaCover
+import tachiyomi.presentation.core.components.VerticalGridFastScroller
 import tachiyomi.presentation.core.util.plus
 
 @Composable
@@ -27,31 +29,42 @@ fun BrowseMangaSourceComfortableGrid(
     contentPadding: PaddingValues,
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
+    fastScrollerEnabled: Boolean = false,
+    selection: Set<Long> = emptySet(),
 ) {
-    LazyVerticalGrid(
-        columns = columns,
-        contentPadding = contentPadding + PaddingValues(8.dp),
-        verticalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridVerticalSpacer),
-        horizontalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridHorizontalSpacer),
+    val gridState = rememberLazyGridState()
+    VerticalGridFastScroller(
+        state = gridState,
+        thumbAllowed = { fastScrollerEnabled },
+        topContentPadding = contentPadding.calculateTopPadding(),
     ) {
-        if (mangaList.loadState.prepend is LoadState.Loading) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                BrowseSourceLoadingItem()
+        LazyVerticalGrid(
+            state = gridState,
+            columns = columns,
+            contentPadding = contentPadding + PaddingValues(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridVerticalSpacer),
+            horizontalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridHorizontalSpacer),
+        ) {
+            if (mangaList.loadState.prepend is LoadState.Loading) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    BrowseSourceLoadingItem()
+                }
             }
-        }
 
-        items(count = mangaList.itemCount) { index ->
-            val manga by mangaList[index]?.collectAsState() ?: return@items
-            BrowseMangaSourceComfortableGridItem(
-                manga = manga,
-                onClick = { onMangaClick(manga) },
-                onLongClick = { onMangaLongClick(manga) },
-            )
-        }
+            items(count = mangaList.itemCount) { index ->
+                val manga by mangaList[index]?.collectAsState() ?: return@items
+                BrowseMangaSourceComfortableGridItem(
+                    manga = manga,
+                    onClick = { onMangaClick(manga) },
+                    onLongClick = { onMangaLongClick(manga) },
+                    isSelected = manga.id in selection,
+                )
+            }
 
-        if (mangaList.loadState.refresh is LoadState.Loading || mangaList.loadState.append is LoadState.Loading) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                BrowseSourceLoadingItem()
+            if (mangaList.loadState.refresh is LoadState.Loading || mangaList.loadState.append is LoadState.Loading) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    BrowseSourceLoadingItem()
+                }
             }
         }
     }
@@ -62,6 +75,7 @@ private fun BrowseMangaSourceComfortableGridItem(
     manga: Manga,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = onClick,
+    isSelected: Boolean = false,
 ) {
     EntryComfortableGridItem(
         title = manga.title,
@@ -77,6 +91,7 @@ private fun BrowseMangaSourceComfortableGridItem(
         coverBadgeStart = {
             InLibraryBadge(enabled = manga.favorite)
         },
+        isSelected = isSelected,
         onLongClick = onLongClick,
         onClick = onClick,
     )

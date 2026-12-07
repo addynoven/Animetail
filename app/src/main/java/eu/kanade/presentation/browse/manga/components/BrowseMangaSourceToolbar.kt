@@ -1,5 +1,7 @@
 package eu.kanade.presentation.browse.manga.components
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -20,6 +22,7 @@ import mihon.icons.materialsymbols.automirroredrounded.ViewList
 import mihon.icons.materialsymbols.rounded.ViewModule
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.tail.TLMR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.source.local.entries.manga.LocalMangaSource
 
@@ -35,6 +38,7 @@ fun BrowseMangaSourceToolbar(
     onHelpClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSearch: (String) -> Unit,
+    toggleSelectionMode: (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
     // Avoid capturing unstable source in actions lambda
@@ -54,6 +58,15 @@ fun BrowseMangaSourceToolbar(
         actions = {
             AppBarActions(
                 actions = buildList {
+                    if (toggleSelectionMode != null) {
+                        add(
+                            AppBar.Action(
+                                title = stringResource(TLMR.strings.action_bulk_select),
+                                icon = Icons.Outlined.Checklist,
+                                onClick = toggleSelectionMode,
+                            ),
+                        )
+                    }
                     add(
                         AppBar.Action(
                             title = stringResource(MR.strings.action_display_mode),

@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.manga.source.browse
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.navigation3.runtime.result.LocalResultEventBus
@@ -36,9 +38,12 @@ import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.RemoveEntryDialog
+import eu.kanade.presentation.browse.SavedSearchCreateDialog
+import eu.kanade.presentation.browse.SavedSearchDeleteDialog
 import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.browse.manga.MissingSourceScreen
 import eu.kanade.presentation.browse.manga.components.BrowseMangaSourceToolbar
+import eu.kanade.presentation.components.BulkSelectionToolbar
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.manga.DuplicateMangaDialog
 import eu.kanade.tachiyomi.core.common.Constants
@@ -48,6 +53,8 @@ import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialogScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceViewModel.Listing
 import eu.kanade.tachiyomi.ui.category.CategoriesShowMangaEvent
+import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.collections.immutable.toImmutableList
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.LocalAssistUrl
 import mihon.core.navigation.LocalNavigator
@@ -111,6 +118,7 @@ fun BrowseMangaSourceScreen(
     }
 
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val uriHandler = LocalUriHandler.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -134,6 +142,12 @@ fun BrowseMangaSourceScreen(
     LocalAssistUrl.current(assistUrl)
 
     var topBarHeight by remember { mutableIntStateOf(0) }
+    val mangaList = viewModel.mangaPagerFlowFlow.collectAsLazyPagingItems()
+
+    BackHandler(enabled = state.selectionMode) {
+        viewModel.toggleSelectionMode(false)
+    }
+
     Scaffold(
         topBar = {
             Column(
@@ -141,18 +155,31 @@ fun BrowseMangaSourceScreen(
                     .background(MaterialTheme.colorScheme.surface)
                     .onSizeChanged { topBarHeight = it.height },
             ) {
-                BrowseMangaSourceToolbar(
-                    searchQuery = state.toolbarQuery,
-                    onSearchQueryChange = viewModel::setToolbarQuery,
-                    source = source,
-                    displayMode = viewModel.displayMode,
-                    onDisplayModeChange = { viewModel.displayMode = it },
-                    navigateUp = navigateUp,
-                    onWebViewClick = onWebViewClick,
-                    onHelpClick = onHelpClick,
-                    onSettingsClick = { navigator.push(MangaSourcePreferencesRoute(sourceId)) },
-                    onSearch = viewModel::search,
-                )
+                if (state.selectionMode) {
+                    val loadedManga = mangaList.itemSnapshotList.items.mapNotNull { it?.value }
+                    BulkSelectionToolbar(
+                        selectedCount = state.selection.size,
+                        isRunning = state.isBulkRunning,
+                        onClickClearSelection = { viewModel.toggleSelectionMode(false) },
+                        onChangeCategoryClick = { viewModel.bulkAddToLibrary(loadedManga) },
+                        onSelectAll = { viewModel.selectAll(loadedManga.map { it.id }) },
+                        onReverseSelection = { viewModel.reverseSelection(loadedManga.map { it.id }) },
+                    )
+                } else {
+                    BrowseMangaSourceToolbar(
+                        searchQuery = state.toolbarQuery,
+                        onSearchQueryChange = viewModel::setToolbarQuery,
+                        source = source,
+                        displayMode = viewModel.displayMode,
+                        onDisplayModeChange = { viewModel.displayMode = it },
+                        navigateUp = navigateUp,
+                        onWebViewClick = onWebViewClick,
+                        onHelpClick = onHelpClick,
+                        onSettingsClick = { navigator.push(MangaSourcePreferencesRoute(sourceId)) },
+                        onSearch = viewModel::search,
+                        toggleSelectionMode = { viewModel.toggleSelectionMode() },
+                    )
+                }
 
                 Row(
                     modifier = Modifier
@@ -198,9 +225,24 @@ fun BrowseMangaSourceScreen(
                             },
                         )
                     }
+                    state.savedSearches.forEach { savedSearch ->
+                        FilterChip(
+                            selected = state.listing is Listing.Search &&
+                                (state.listing as Listing.Search).savedSearchId == savedSearch.id,
+                            onClick = {
+                                viewModel.onSavedSearch(savedSearch) {
+                                    context.toast(it)
+                                }
+                            },
+                            label = {
+                                Text(text = savedSearch.name)
+                            },
+                        )
+                    }
                     if (state.filters.isNotEmpty()) {
                         FilterChip(
-                            selected = state.listing is Listing.Search,
+                            selected = state.listing is Listing.Search &&
+                                (state.listing as Listing.Search).savedSearchId == null,
                             onClick = viewModel::openFilterSheet,
                             leadingIcon = {
                                 Icon(
@@ -224,7 +266,7 @@ fun BrowseMangaSourceScreen(
     ) { paddingValues ->
         BrowseSourceContent(
             source = source,
-            mangaList = viewModel.mangaPagerFlowFlow.collectAsLazyPagingItems(),
+            mangaList = mangaList,
             columns = viewModel.getColumnsPreference(LocalConfiguration.current.orientation),
             entries = viewModel.getColumnsPreferenceForCurrentOrientation(LocalConfiguration.current.orientation),
             topBarHeight = topBarHeight,
@@ -234,7 +276,14 @@ fun BrowseMangaSourceScreen(
             onWebViewClick = onWebViewClick,
             onHelpClick = { uriHandler.openUri(Constants.URL_HELP) },
             onLocalSourceHelpClick = onHelpClick,
-            onMangaClick = { navigator.push(MangaRoute(it.id, true)) },
+            onMangaClick = {
+                if (state.selectionMode) {
+                    viewModel.toggleSelection(it.id)
+                } else {
+                    navigator.push(MangaRoute(it.id, true))
+                }
+            },
+            selection = state.selection,
             onMangaLongClick = { manga ->
                 scope.launchIO {
                     val duplicateManga = viewModel.getDuplicateLibraryManga(manga)
@@ -267,6 +316,20 @@ fun BrowseMangaSourceScreen(
                 onReset = viewModel::resetFilters,
                 onFilter = { viewModel.search(filters = state.filters) },
                 onUpdate = viewModel::setFilters,
+                savedSearches = state.savedSearches,
+                onSave = viewModel::onSaveSearch,
+                onSavedSearch = { search ->
+                    viewModel.onSavedSearch(search) {
+                        context.toast(it)
+                    }
+                },
+                onSavedSearchPress = viewModel::onSavedSearchPress,
+                onUpdateSearch = { search ->
+                    viewModel.updateSavedSearch(search) { context.toast(it) }
+                },
+                onAddToFeed = { search ->
+                    viewModel.addSavedSearchToFeed(search) { context.toast(it) }
+                },
             )
         }
 
@@ -320,6 +383,18 @@ fun BrowseMangaSourceScreen(
                 },
             )
         }
+
+        is BrowseMangaSourceViewModel.Dialog.CreateSavedSearch -> SavedSearchCreateDialog(
+            onDismissRequest = onDismissRequest,
+            currentSavedSearches = state.savedSearches.map { it.name }.toImmutableList(),
+            saveSearch = viewModel::saveSearch,
+        )
+
+        is BrowseMangaSourceViewModel.Dialog.DeleteSavedSearch -> SavedSearchDeleteDialog(
+            onDismissRequest = onDismissRequest,
+            name = dialog.name,
+            deleteSavedSearch = { viewModel.deleteSearch(dialog.idToDelete) },
+        )
 
         else -> {}
     }

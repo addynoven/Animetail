@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime.source.browse
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import eu.kanade.presentation.browse.SavedSearchDeleteDialog
 import eu.kanade.presentation.browse.anime.BrowseAnimeSourceContent
 import eu.kanade.presentation.browse.anime.MissingSourceScreen
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceToolbar
+import eu.kanade.presentation.components.BulkSelectionToolbar
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
@@ -151,6 +153,12 @@ fun BrowseAnimeSourceScreen(
     LocalAssistUrl.current(assistUrl)
 
     var topBarHeight by remember { mutableIntStateOf(0) }
+    val animeList = viewModel.animePagerFlowFlow.collectAsLazyPagingItems()
+
+    BackHandler(enabled = state.selectionMode) {
+        viewModel.toggleSelectionMode(false)
+    }
+
     Scaffold(
         topBar = {
             Column(
@@ -158,18 +166,31 @@ fun BrowseAnimeSourceScreen(
                     .background(MaterialTheme.colorScheme.surface)
                     .onSizeChanged { topBarHeight = it.height },
             ) {
-                BrowseAnimeSourceToolbar(
-                    searchQuery = state.toolbarQuery,
-                    onSearchQueryChange = viewModel::setToolbarQuery,
-                    source = viewModel.source,
-                    displayMode = viewModel.displayMode,
-                    onDisplayModeChange = { viewModel.displayMode = it },
-                    navigateUp = navigateUp,
-                    onWebViewClick = onWebViewClick,
-                    onHelpClick = onHelpClick,
-                    onSettingsClick = { navigator.push(AnimeSourcePreferencesRoute(sourceId)) },
-                    onSearch = viewModel::search,
-                )
+                if (state.selectionMode) {
+                    val loadedAnime = animeList.itemSnapshotList.items.mapNotNull { it?.value }
+                    BulkSelectionToolbar(
+                        selectedCount = state.selection.size,
+                        isRunning = state.isBulkRunning,
+                        onClickClearSelection = { viewModel.toggleSelectionMode(false) },
+                        onChangeCategoryClick = { viewModel.bulkAddToLibrary(loadedAnime) },
+                        onSelectAll = { viewModel.selectAll(loadedAnime.map { it.id }) },
+                        onReverseSelection = { viewModel.reverseSelection(loadedAnime.map { it.id }) },
+                    )
+                } else {
+                    BrowseAnimeSourceToolbar(
+                        searchQuery = state.toolbarQuery,
+                        onSearchQueryChange = viewModel::setToolbarQuery,
+                        source = viewModel.source,
+                        displayMode = viewModel.displayMode,
+                        onDisplayModeChange = { viewModel.displayMode = it },
+                        navigateUp = navigateUp,
+                        onWebViewClick = onWebViewClick,
+                        onHelpClick = onHelpClick,
+                        onSettingsClick = { navigator.push(AnimeSourcePreferencesRoute(sourceId)) },
+                        onSearch = viewModel::search,
+                        toggleSelectionMode = { viewModel.toggleSelectionMode() },
+                    )
+                }
 
                 Row(
                     modifier = Modifier
@@ -270,7 +291,7 @@ fun BrowseAnimeSourceScreen(
     ) { paddingValues ->
         BrowseAnimeSourceContent(
             source = viewModel.source,
-            animeList = viewModel.animePagerFlowFlow.collectAsLazyPagingItems(),
+            animeList = animeList,
             columns = viewModel.getColumnsPreference(LocalConfiguration.current.orientation),
             entries = viewModel.getColumnsPreferenceForCurrentOrientation(LocalConfiguration.current.orientation),
             topBarHeight = topBarHeight,
@@ -280,7 +301,14 @@ fun BrowseAnimeSourceScreen(
             onWebViewClick = onWebViewClick,
             onHelpClick = { uriHandler.openUri(Constants.URL_HELP) },
             onLocalAnimeSourceHelpClick = onHelpClick,
-            onAnimeClick = { navigator.push(AnimeRoute(it.id, true)) },
+            onAnimeClick = {
+                if (state.selectionMode) {
+                    viewModel.toggleSelection(it.id)
+                } else {
+                    navigator.push(AnimeRoute(it.id, true))
+                }
+            },
+            selection = state.selection,
             onAnimeLongClick = { anime ->
                 scope.launchIO {
                     val duplicateAnime = viewModel.getDuplicateAnimelibAnime(anime)
@@ -326,6 +354,12 @@ fun BrowseAnimeSourceScreen(
                 // KMK -->
                 onSavedSearchPressDesc = stringResource(TLMR.strings.saved_searches_delete),
                 // KMK <--
+                onUpdateSearch = { search ->
+                    viewModel.updateSavedSearch(search) { context.toast(it) }
+                },
+                onAddToFeed = { search ->
+                    viewModel.addSavedSearchToFeed(search) { context.toast(it) }
+                },
                 // SY <--
             )
         }

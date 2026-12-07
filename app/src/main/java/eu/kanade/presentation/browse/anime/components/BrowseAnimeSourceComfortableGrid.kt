@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,6 +19,7 @@ import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeCover
+import tachiyomi.presentation.core.components.VerticalGridFastScroller
 import tachiyomi.presentation.core.util.plus
 
 @Composable
@@ -27,31 +29,42 @@ fun BrowseAnimeSourceComfortableGrid(
     contentPadding: PaddingValues,
     onAnimeClick: (Anime) -> Unit,
     onAnimeLongClick: (Anime) -> Unit,
+    fastScrollerEnabled: Boolean = false,
+    selection: Set<Long> = emptySet(),
 ) {
-    LazyVerticalGrid(
-        columns = columns,
-        contentPadding = contentPadding + PaddingValues(8.dp),
-        verticalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridVerticalSpacer),
-        horizontalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridHorizontalSpacer),
+    val gridState = rememberLazyGridState()
+    VerticalGridFastScroller(
+        state = gridState,
+        thumbAllowed = { fastScrollerEnabled },
+        topContentPadding = contentPadding.calculateTopPadding(),
     ) {
-        if (animeList.loadState.prepend is LoadState.Loading) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                BrowseSourceLoadingItem()
+        LazyVerticalGrid(
+            state = gridState,
+            columns = columns,
+            contentPadding = contentPadding + PaddingValues(8.dp),
+            verticalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridVerticalSpacer),
+            horizontalArrangement = Arrangement.spacedBy(CommonEntryItemDefaults.GridHorizontalSpacer),
+        ) {
+            if (animeList.loadState.prepend is LoadState.Loading) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    BrowseSourceLoadingItem()
+                }
             }
-        }
 
-        items(count = animeList.itemCount) { index ->
-            val anime by animeList[index]?.collectAsState() ?: return@items
-            BrowseAnimeSourceComfortableGridItem(
-                anime = anime,
-                onClick = { onAnimeClick(anime) },
-                onLongClick = { onAnimeLongClick(anime) },
-            )
-        }
+            items(count = animeList.itemCount) { index ->
+                val anime by animeList[index]?.collectAsState() ?: return@items
+                BrowseAnimeSourceComfortableGridItem(
+                    anime = anime,
+                    onClick = { onAnimeClick(anime) },
+                    onLongClick = { onAnimeLongClick(anime) },
+                    isSelected = anime.id in selection,
+                )
+            }
 
-        if (animeList.loadState.refresh is LoadState.Loading || animeList.loadState.append is LoadState.Loading) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                BrowseSourceLoadingItem()
+            if (animeList.loadState.refresh is LoadState.Loading || animeList.loadState.append is LoadState.Loading) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    BrowseSourceLoadingItem()
+                }
             }
         }
     }

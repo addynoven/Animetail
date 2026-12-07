@@ -18,6 +18,7 @@ import eu.kanade.presentation.library.components.EntryListItem
 import kotlinx.coroutines.flow.StateFlow
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaCover
+import tachiyomi.presentation.core.components.VerticalFastScroller
 import tachiyomi.presentation.core.util.plus
 
 @Composable
@@ -28,38 +29,47 @@ fun BrowseMangaSourceList(
     contentPadding: PaddingValues,
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
+    fastScrollerEnabled: Boolean = false,
+    selection: Set<Long> = emptySet(),
 ) {
     val sourceListState = rememberLazyListState()
     BoxWithConstraints {
         val density = LocalDensity.current
         val containerHeightPx = with(density) { this@BoxWithConstraints.maxHeight.roundToPx() }
 
-        LazyColumn(
-            state = sourceListState,
-            contentPadding = contentPadding + PaddingValues(vertical = 8.dp),
+        VerticalFastScroller(
+            listState = sourceListState,
+            thumbAllowed = { fastScrollerEnabled },
+            topContentPadding = contentPadding.calculateTopPadding(),
         ) {
-            item {
-                if (mangaList.loadState.prepend is LoadState.Loading) {
-                    BrowseSourceLoadingItem()
+            LazyColumn(
+                state = sourceListState,
+                contentPadding = contentPadding + PaddingValues(vertical = 8.dp),
+            ) {
+                item {
+                    if (mangaList.loadState.prepend is LoadState.Loading) {
+                        BrowseSourceLoadingItem()
+                    }
                 }
-            }
 
-            items(count = mangaList.itemCount) { index ->
-                val manga by mangaList[index]?.collectAsState() ?: return@items
-                BrowseMangaSourceListItem(
-                    manga = manga,
-                    onClick = { onMangaClick(manga) },
-                    onLongClick = { onMangaLongClick(manga) },
-                    entries = entries,
-                    containerHeight = containerHeightPx - topBarHeight,
-                )
-            }
+                items(count = mangaList.itemCount) { index ->
+                    val manga by mangaList[index]?.collectAsState() ?: return@items
+                    BrowseMangaSourceListItem(
+                        manga = manga,
+                        onClick = { onMangaClick(manga) },
+                        onLongClick = { onMangaLongClick(manga) },
+                        entries = entries,
+                        containerHeight = containerHeightPx - topBarHeight,
+                        isSelected = manga.id in selection,
+                    )
+                }
 
-            item {
-                if (mangaList.loadState.refresh is LoadState.Loading ||
-                    mangaList.loadState.append is LoadState.Loading
-                ) {
-                    BrowseSourceLoadingItem()
+                item {
+                    if (mangaList.loadState.refresh is LoadState.Loading ||
+                        mangaList.loadState.append is LoadState.Loading
+                    ) {
+                        BrowseSourceLoadingItem()
+                    }
                 }
             }
         }
@@ -73,6 +83,7 @@ private fun BrowseMangaSourceListItem(
     onLongClick: () -> Unit = onClick,
     entries: Int,
     containerHeight: Int,
+    isSelected: Boolean = false,
 ) {
     EntryListItem(
         title = manga.title,
@@ -87,6 +98,7 @@ private fun BrowseMangaSourceListItem(
         badge = {
             InLibraryBadge(enabled = manga.favorite)
         },
+        isSelected = isSelected,
         onLongClick = onLongClick,
         onClick = onClick,
         entries = entries,

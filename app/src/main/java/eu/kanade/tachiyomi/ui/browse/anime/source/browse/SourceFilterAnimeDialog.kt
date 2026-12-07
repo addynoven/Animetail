@@ -54,6 +54,8 @@ fun SourceFilterAnimeDialog(
     onSavedSearchPressDesc: String,
     shouldShowSavingButton: Boolean = true,
     // KMK <--
+    onUpdateSearch: ((EXHSavedSearch) -> Unit)? = null,
+    onAddToFeed: ((EXHSavedSearch) -> Unit)? = null,
     // SY <--
 ) {
     val updateFilters = { onUpdate(filters) }
@@ -107,6 +109,8 @@ fun SourceFilterAnimeDialog(
                     // KMK -->
                     onSavedSearchPressDesc = onSavedSearchPressDesc,
                     // KMK <--
+                    onUpdateSearch = onUpdateSearch,
+                    onAddToFeed = onAddToFeed,
                 )
             }
 
