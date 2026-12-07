@@ -14,15 +14,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.util.fastForEach
 import eu.kanade.presentation.components.TabbedDialog
 import eu.kanade.presentation.components.TabbedDialogPaddings
+import eu.kanade.presentation.library.components.ReorderLibraryDialog
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.library.LibraryCustomOrderStore
 import eu.kanade.tachiyomi.ui.library.anime.AnimeLibrarySettingsViewModel
 import eu.kanade.tachiyomi.util.system.isReleaseBuildType
 import kotlinx.collections.immutable.persistentListOf
@@ -56,6 +61,7 @@ fun AnimeLibrarySettingsDialog(
     // SY -->
     hasCategories: Boolean,
     // SY <--
+    reorderItems: List<Pair<Long, String>> = emptyList(),
 ) {
     TabbedDialog(
         onDismissRequest = onDismissRequest,
@@ -81,6 +87,7 @@ fun AnimeLibrarySettingsDialog(
                 1 -> SortPage(
                     category = category,
                     screenModel = screenModel,
+                    reorderItems = reorderItems,
                 )
 
                 2 -> DisplayPage(
@@ -188,7 +195,10 @@ private fun ColumnScope.FilterPage(
 private fun ColumnScope.SortPage(
     category: Category?,
     screenModel: AnimeLibrarySettingsViewModel,
+    reorderItems: List<Pair<Long, String>> = emptyList(),
 ) {
+    val context = LocalContext.current
+    var showReorderDialog by remember { mutableStateOf(false) }
     val trackers by screenModel.trackersFlow.collectAsState()
     // SY -->
     val globalSortMode by screenModel.libraryPreferences.animeSortingMode.collectAsState()
@@ -221,11 +231,25 @@ private fun ColumnScope.SortPage(
             MR.strings.action_sort_date_added to AnimeLibrarySort.Type.DateAdded,
             trackerMeanPair,
             AYMR.strings.action_sort_airing_time to AnimeLibrarySort.Type.AiringTime,
+            TLMR.strings.action_sort_drag_and_drop to AnimeLibrarySort.Type.DragAndDrop,
             MR.strings.action_sort_random to AnimeLibrarySort.Type.Random,
         )
     }
 
     options.map { (titleRes, mode) ->
+        if (mode == AnimeLibrarySort.Type.DragAndDrop) {
+            BaseSortItem(
+                label = stringResource(titleRes),
+                icon = null,
+                onClick = {
+                    screenModel.setSort(category, mode, AnimeLibrarySort.Direction.Ascending)
+                    if (reorderItems.isNotEmpty()) {
+                        showReorderDialog = true
+                    }
+                },
+            )
+            return@map
+        }
         if (mode == AnimeLibrarySort.Type.Random) {
             BaseSortItem(
                 label = stringResource(titleRes),
@@ -257,6 +281,21 @@ private fun ColumnScope.SortPage(
                 }
                 screenModel.setSort(category, mode, direction)
             },
+        )
+    }
+
+    if (showReorderDialog && category != null && reorderItems.isNotEmpty()) {
+        ReorderLibraryDialog(
+            items = reorderItems,
+            onSave = { orderedIds ->
+                LibraryCustomOrderStore.saveOrder(
+                    context = context,
+                    isManga = false,
+                    categoryId = category.id,
+                    orderedIds = orderedIds,
+                )
+            },
+            onDismissRequest = { showReorderDialog = false },
         )
     }
 }

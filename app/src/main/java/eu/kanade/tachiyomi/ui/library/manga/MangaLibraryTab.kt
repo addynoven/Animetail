@@ -283,6 +283,8 @@ fun MangaLibraryTab() {
                 // SY -->
                 hasCategories = state.categories.fastAny { !it.isSystemCategory },
                 // SY <--
+                reorderItems = (if (category != null) state.library[category].orEmpty() else emptyList())
+                    .map { it.libraryManga.id to it.libraryManga.manga.title },
             )
         }
 

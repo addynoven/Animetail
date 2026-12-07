@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.library.manga
 
+import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -31,6 +32,7 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackStatus
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.ui.library.LibraryCustomOrderStore
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.library.SecretCategoryFilter
@@ -56,6 +58,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
@@ -104,6 +107,7 @@ typealias MangaLibraryMap = Map<Category, List<MangaLibraryItem>>
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 @Suppress("LargeClass")
 class MangaLibraryViewModel(
+    private val context: Context,
     private val getLibraryManga: GetLibraryManga,
     private val getCategories: GetVisibleMangaCategories,
     private val getAllCategories: GetMangaCategories,
@@ -155,7 +159,10 @@ class MangaLibraryViewModel(
                 getTracksPerManga.subscribe(),
                 combine(
                     getTrackingFilterFlow(),
-                    downloadCache.changes,
+                    merge(
+                        downloadCache.changes,
+                        LibraryCustomOrderStore.ordersFlow(context).map {},
+                    ),
                     ::Pair,
                 ),
                 // SY -->
@@ -403,6 +410,8 @@ class MangaLibraryViewModel(
                     item1Score.compareTo(item2Score)
                 }
 
+                MangaLibrarySort.Type.DragAndDrop -> 0
+
                 MangaLibrarySort.Type.Random -> {
                     error("Why Are We Still Here? Just To Suffer?")
                 }
@@ -412,6 +421,15 @@ class MangaLibraryViewModel(
         return mapValues { (key, value) ->
             if (key.sort.type == MangaLibrarySort.Type.Random) {
                 return@mapValues value.shuffled(Random(libraryPreferences.randomMangaSortSeed.get()))
+            }
+            if (key.sort.type == MangaLibrarySort.Type.DragAndDrop) {
+                return@mapValues LibraryCustomOrderStore.sort(
+                    context = context,
+                    isManga = true,
+                    categoryId = key.id,
+                    items = value,
+                    idOf = { it.libraryManga.id },
+                )
             }
 
             // Use groupSort if we're in a grouped mode, otherwise use the category's sort

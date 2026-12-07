@@ -35,6 +35,7 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackStatus
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.ui.library.LibraryCustomOrderStore
 import eu.kanade.tachiyomi.ui.library.SecretCategoryFilter
 import eu.kanade.tachiyomi.ui.library.SecretCategoryLock
 import eu.kanade.tachiyomi.ui.library.SecretCategoryPage
@@ -60,6 +61,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
@@ -169,7 +171,10 @@ class AnimeLibraryViewModel(
                 getTracksPerAnime.subscribe(),
                 combine<Map<Long, TriState>, Unit, Pair<Map<Long, TriState>, Unit>>(
                     getTrackingFilterFlow(),
-                    downloadCache.changes,
+                    merge(
+                        downloadCache.changes,
+                        LibraryCustomOrderStore.ordersFlow(context).map {},
+                    ),
                     ::Pair,
                 ),
                 // SY -->
@@ -432,6 +437,8 @@ class AnimeLibraryViewModel(
                     )
                 }
 
+                AnimeLibrarySort.Type.DragAndDrop -> 0
+
                 AnimeLibrarySort.Type.Random -> {
                     error("Why Are We Still Here? Just To Suffer?")
                 }
@@ -441,6 +448,15 @@ class AnimeLibraryViewModel(
         return mapValues { (key, value) ->
             if (key.sort.type == AnimeLibrarySort.Type.Random) {
                 return@mapValues value.shuffled(Random(libraryPreferences.randomAnimeSortSeed.get()))
+            }
+            if (key.sort.type == AnimeLibrarySort.Type.DragAndDrop) {
+                return@mapValues LibraryCustomOrderStore.sort(
+                    context = context,
+                    isManga = false,
+                    categoryId = key.id,
+                    items = value,
+                    idOf = { it.libraryAnime.id },
+                )
             }
 
             // Use groupSort if we're in a grouped mode, otherwise use the category's sort

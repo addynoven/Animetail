@@ -34,6 +34,7 @@ data class AnimeLibrarySort(
         data object DateAdded : Type(0b00011100)
         data object TrackerMean : Type(0b000100000)
         data object AiringTime : Type(0b00110000)
+        data object DragAndDrop : Type(0b00100100)
         data object Random : Type(0b00111100)
 
         companion object {
@@ -82,6 +83,7 @@ data class AnimeLibrarySort(
                 Type.DateAdded,
                 Type.TrackerMean,
                 Type.AiringTime,
+                Type.DragAndDrop,
                 Type.Random,
             )
         }
@@ -111,6 +113,7 @@ data class AnimeLibrarySort(
                     "DATE_ADDED" -> Type.DateAdded
                     "TRACKER_MEAN" -> Type.TrackerMean
                     "AIRING_TIME" -> Type.AiringTime
+                    "DRAG_AND_DROP" -> Type.DragAndDrop
                     "RANDOM" -> Type.Random
                     else -> Type.Alphabetical
                 }
@@ -134,6 +137,7 @@ data class AnimeLibrarySort(
             Type.DateAdded -> "DATE_ADDED"
             Type.TrackerMean -> "TRACKER_MEAN"
             Type.AiringTime -> "AIRING_TIME"
+            Type.DragAndDrop -> "DRAG_AND_DROP"
             Type.Random -> "RANDOM"
         }
         val direction = if (direction == Direction.Ascending) "ASCENDING" else "DESCENDING"
