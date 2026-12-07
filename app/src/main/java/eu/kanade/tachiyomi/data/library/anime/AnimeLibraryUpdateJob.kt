@@ -26,6 +26,8 @@ import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.library.LibraryUpdateErrorItem
+import eu.kanade.tachiyomi.data.library.LibraryUpdateErrorStore
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.data.track.TrackStatus
@@ -453,6 +455,18 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         }
 
         if (failedUpdates.isNotEmpty()) {
+            LibraryUpdateErrorStore.record(
+                context,
+                failedUpdates.map { (anime, err) ->
+                    LibraryUpdateErrorItem(
+                        entryId = anime.id,
+                        isManga = false,
+                        title = anime.title,
+                        sourceName = sourceManager.getOrStub(anime.source).name,
+                        error = err.orEmpty(),
+                    )
+                },
+            )
             val errorFile = writeErrorFile(failedUpdates)
             notifier.showUpdateErrorNotification(
                 failedUpdates.size,

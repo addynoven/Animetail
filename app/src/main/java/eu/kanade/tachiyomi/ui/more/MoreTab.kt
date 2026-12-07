@@ -38,6 +38,7 @@ import mihon.core.navigation.AboutRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.LibraryUpdateErrorRoute
 import mihon.core.navigation.NetworkStreamRoute
 import mihon.core.navigation.StatsRoute
 import mihon.core.navigation.StorageRoute
@@ -71,6 +72,7 @@ fun MoreTab() {
         onClickStats = { navigator.push(StatsRoute) },
         onClickNetworkStream = { navigator.push(NetworkStreamRoute) },
         onClickStorage = { navigator.push(StorageRoute) },
+        onClickUpdateErrors = { navigator.push(LibraryUpdateErrorRoute) },
         onClickDataAndStorage = { navigator.openSettings(SettingsDataScreen, twoPane = twoPane) },
         onClickPlayerSettings = { navigator.openPlayerSettings(mainSettings = false, twoPane = twoPane) },
         onClickSettings = { navigator.openSettings(twoPane = twoPane) },

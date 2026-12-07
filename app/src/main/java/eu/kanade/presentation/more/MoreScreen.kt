@@ -2,6 +2,7 @@ package eu.kanade.presentation.more
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.material3.HorizontalDivider
@@ -52,6 +53,7 @@ fun MoreScreen(
     onClickStats: () -> Unit,
     onClickNetworkStream: () -> Unit,
     onClickStorage: () -> Unit,
+    onClickUpdateErrors: () -> Unit,
     onClickDataAndStorage: () -> Unit,
     onClickPlayerSettings: () -> Unit,
     onClickSettings: () -> Unit,
@@ -151,6 +153,13 @@ fun MoreScreen(
                     subtitle = stringResource(TLMR.strings.network_stream_summary),
                     icon = Icons.Outlined.Link,
                     onPreferenceClick = onClickNetworkStream,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(TLMR.strings.label_library_update_errors),
+                    icon = Icons.Outlined.ErrorOutline,
+                    onPreferenceClick = onClickUpdateErrors,
                 )
             }
             item {
