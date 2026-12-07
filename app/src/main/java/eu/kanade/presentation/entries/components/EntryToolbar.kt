@@ -17,10 +17,12 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.EntryDownloadDropdownMenu
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.entries.MergeEntryDialog
 import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeRoute
 import mihon.core.navigation.BrowseAnimeSourceRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.RecommendsRoute
 import mihon.core.navigation.SourceFeedRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
@@ -66,8 +68,10 @@ fun EntryToolbar(
     backgroundAlphaProvider: () -> Float,
     isManga: Boolean,
     modifier: Modifier = Modifier,
+    entryId: Long? = null,
 ) {
     val navigator = LocalNavigator.current
+    var showMergeDialog by remember { mutableStateOf(false) }
     fun onHomeClicked() = navigator.popTo { route ->
         route is SourceFeedRoute || route is BrowseAnimeSourceRoute
     }
@@ -241,6 +245,20 @@ fun EntryToolbar(
                         )
                     }
                     // KMK <--
+                    add(
+                        AppBar.OverflowAction(
+                            title = stringResource(TLMR.strings.label_recommendations),
+                            onClick = { navigator.push(RecommendsRoute(title = title, isManga = isManga)) },
+                        ),
+                    )
+                    if (entryId != null && onClickEditCategory != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(TLMR.strings.action_merge),
+                                onClick = { showMergeDialog = true },
+                            ),
+                        )
+                    }
                     if (onClickSettings != null) {
                         add(
                             AppBar.OverflowAction(
@@ -255,4 +273,12 @@ fun EntryToolbar(
         isActionMode = isActionMode,
         onCancelActionMode = onCancelActionMode,
     )
+
+    if (showMergeDialog && entryId != null) {
+        MergeEntryDialog(
+            entryId = entryId,
+            isManga = isManga,
+            onDismissRequest = { showMergeDialog = false },
+        )
+    }
 }

@@ -406,6 +406,7 @@ private fun MangaScreenSmallImpl(
                 backgroundAlphaProvider = { backgroundAlpha },
                 isManga = true,
                 onClickRelatedAnimes = null,
+                entryId = state.manga.id,
             )
         },
         bottomBar = {
@@ -732,6 +733,7 @@ fun MangaScreenLargeImpl(
                 backgroundAlphaProvider = { 1f },
                 isManga = true,
                 onClickRelatedAnimes = null,
+                entryId = state.manga.id,
             )
         },
         bottomBar = {

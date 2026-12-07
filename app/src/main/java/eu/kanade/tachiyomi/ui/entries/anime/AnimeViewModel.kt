@@ -67,6 +67,7 @@ import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.data.library.MergedEntryStore
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -99,6 +100,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
@@ -296,12 +299,21 @@ class AnimeViewModel(
         viewModelScope.launchIO {
             combine(
                 getAnimeAndEpisodesAndSeasons.subscribe(animeId).distinctUntilChanged(),
-                downloadCache.changes,
+                merge(
+                    downloadCache.changes,
+                    MergedEntryStore.mergesFlow(context).map {},
+                ),
                 downloadManager.queueState,
                 basePreferences.downloadedOnly.changes(),
             ) { animeAndEpisodesAndSeasons, _, _, downloadedOnly -> animeAndEpisodesAndSeasons to downloadedOnly }
                 .collectLatest { (animeAndEpisodesAndSeasons, downloadedOnly) ->
-                    val (anime, episodes, seasons) = animeAndEpisodesAndSeasons
+                    val (anime, baseEpisodes, seasons) = animeAndEpisodesAndSeasons
+                    val mergedIds = MergedEntryStore.getMergedIds(context, isManga = false, primaryId = anime.id)
+                    val episodes = if (mergedIds.isEmpty()) {
+                        baseEpisodes
+                    } else {
+                        baseEpisodes + mergedIds.flatMap { id -> getEpisodesByAnimeId.await(id) }
+                    }
                     // Preserve any cast we previously fetched and cached in memory so the UI
                     // doesn't flash when the DB flow emits an anime without cast.
                     val animeWithCast = anime.copy(

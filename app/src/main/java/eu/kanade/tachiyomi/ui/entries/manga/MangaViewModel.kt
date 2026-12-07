@@ -52,6 +52,7 @@ import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
+import eu.kanade.tachiyomi.data.library.MergedEntryStore
 import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.network.HttpException
@@ -73,6 +74,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -102,6 +105,7 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaRemoteUpdate
 import tachiyomi.domain.entries.manga.model.MangaUpdate
 import tachiyomi.domain.entries.manga.repository.MangaRepository
+import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.items.chapter.interactor.UpdateChapter
 import tachiyomi.domain.items.chapter.model.Chapter
@@ -134,6 +138,7 @@ class MangaViewModel(
     private val downloadManager: MangaDownloadManager,
     private val downloadCache: MangaDownloadCache,
     private val getMangaAndChapters: GetMangaWithChapters,
+    private val getChaptersByMangaId: GetChaptersByMangaId,
     // SY -->
     private val sourceManager: MangaSourceManager,
     private val setCustomMangaInfo: SetCustomMangaInfo,
@@ -231,12 +236,21 @@ class MangaViewModel(
         viewModelScope.launchIO {
             combine(
                 getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true).distinctUntilChanged(),
-                downloadCache.changes,
+                merge(
+                    downloadCache.changes,
+                    MergedEntryStore.mergesFlow(context).map {},
+                ),
                 downloadManager.queueState,
                 basePreferences.downloadedOnly.changes(),
             ) { mangaAndChapters, _, _, downloadedOnly -> mangaAndChapters to downloadedOnly }
                 .collectLatest { (mangaAndChapters, downloadedOnly) ->
-                    val (manga, chapters) = mangaAndChapters
+                    val (manga, baseChapters) = mangaAndChapters
+                    val mergedIds = MergedEntryStore.getMergedIds(context, isManga = true, primaryId = manga.id)
+                    val chapters = if (mergedIds.isEmpty()) {
+                        baseChapters
+                    } else {
+                        baseChapters + mergedIds.flatMap { id -> getChaptersByMangaId.await(id) }
+                    }
                     updateSuccessState {
                         it.copy(
                             manga = manga,
