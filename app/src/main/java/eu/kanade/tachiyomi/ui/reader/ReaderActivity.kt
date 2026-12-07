@@ -74,6 +74,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.connections.service.ConnectionsPreferences
+import eu.kanade.tachiyomi.util.system.LauncherShortcutHelper
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.PageIndicatorText
@@ -999,6 +1000,20 @@ class ReaderActivity : BaseActivity() {
      */
     private fun setChapters(viewerChapters: ViewerChapters) {
         isLoadingViewer = false
+        viewModel.manga?.let { manga ->
+            val chapter = viewerChapters.currChapter.chapter
+            val chapterId = chapter.id
+            if (chapterId != null) {
+                LauncherShortcutHelper.updateMangaResumeShortcut(
+                    context = this,
+                    uiPreferences = graph.uiPreferences,
+                    mangaId = manga.id,
+                    chapterId = chapterId,
+                    title = manga.title,
+                    chapterName = chapter.name,
+                )
+            }
+        }
         // SY -->
         val state = viewModel.state.value
         if (state.indexChapterToShift != null && state.indexPageToShift != null) {

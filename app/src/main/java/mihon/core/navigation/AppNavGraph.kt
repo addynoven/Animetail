@@ -4,7 +4,10 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
 import eu.kanade.presentation.more.settings.screen.DiscordAccountsScreen
+import eu.kanade.presentation.entries.RecommendsScreen
+import eu.kanade.presentation.more.LibraryUpdateErrorScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAdvancedScreen
+import eu.kanade.presentation.more.settings.screen.SettingsPowerUserScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
 import eu.kanade.presentation.more.settings.screen.SettingsConnectionsScreen
@@ -282,6 +285,12 @@ fun EntryProviderScope<NavKey>.appEntries() {
     entry<StorageRoute> {
         StorageTab()
     }
+    entry<LibraryUpdateErrorRoute> {
+        LibraryUpdateErrorScreen()
+    }
+    entry<RecommendsRoute> { route ->
+        RecommendsScreen(title = route.title, isManga = route.isManga)
+    }
     entry<NetworkStreamRoute> {
         NetworkStreamScreen()
     }
@@ -371,6 +380,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
 
     entry<SettingsAdvancedScreen> {
         SettingsAdvancedScreen.Content()
+    }
+    entry<SettingsPowerUserScreen> {
+        SettingsPowerUserScreen.Content()
     }
     entry<SettingsAppearanceScreen> {
         SettingsAppearanceScreen.Content()

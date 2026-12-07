@@ -110,6 +110,7 @@ import eu.kanade.tachiyomi.ui.deeplink.DeepLinkScreenType
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.player.ExternalIntents
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
+import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.player.cast.CastProgressSync
 import eu.kanade.tachiyomi.ui.player.cast.components.CastBubble
 import eu.kanade.tachiyomi.util.system.dpToPx
@@ -790,12 +791,22 @@ class MainActivity : BaseActivity() {
 
             Constants.SHORTCUT_MANGA -> {
                 val idToOpen = intent.extras?.getLong(Constants.MANGA_EXTRA) ?: return false
+                val chapterId = intent.extras?.getLong(Constants.CHAPTER_EXTRA, -1L)?.takeIf { it > 0L }
+                if (chapterId != null) {
+                    startActivity(ReaderActivity.newIntent(this, idToOpen, chapterId))
+                    return true
+                }
                 navigator.popToRoot()
                 TabEvent.MangaLibrary(idToOpen)
             }
 
             Constants.SHORTCUT_ANIME -> {
                 val idToOpen = intent.extras?.getLong(Constants.ANIME_EXTRA) ?: return false
+                val episodeId = intent.extras?.getLong(Constants.EPISODE_EXTRA, -1L)?.takeIf { it > 0L }
+                if (episodeId != null) {
+                    startActivity(PlayerActivity.newIntent(this, idToOpen, episodeId))
+                    return true
+                }
                 navigator.popToRoot()
                 TabEvent.AnimeLibrary(idToOpen)
             }

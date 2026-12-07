@@ -118,6 +118,19 @@ class UiPreferences(
 
     val topAlignCover: Preference<Boolean> =
         preferenceStore.getBoolean("top_align_cover", false)
+
+    // Power-user opt-in toggles (off by default)
+    val collapsibleCategories: Preference<Boolean> =
+        preferenceStore.getBoolean("power_collapsible_categories", false)
+
+    val dynamicShortcuts: Preference<Boolean> =
+        preferenceStore.getBoolean("power_dynamic_shortcuts", false)
+
+    val combinedRecentsTab: Preference<Boolean> =
+        preferenceStore.getBoolean("power_combined_recents_tab", false)
+
+    val browseFastScroller: Preference<Boolean> =
+        preferenceStore.getBoolean("power_browse_fast_scroller", false)
     // KMK <--
 
     companion object {

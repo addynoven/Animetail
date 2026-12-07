@@ -83,6 +83,7 @@ import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.ui.player.cache.VideoCacheProxy
 import eu.kanade.tachiyomi.ui.player.controls.PlayerControls
 import eu.kanade.tachiyomi.ui.player.network.NetworkStreamRequest
+import eu.kanade.tachiyomi.util.system.LauncherShortcutHelper
 import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
@@ -1237,6 +1238,19 @@ class PlayerActivity : BaseActivity() {
                 }
 
                 else -> {
+                    val anime = viewModel.currentAnime.value
+                    val episode = viewModel.currentEpisode.value
+                    val episodeId = episode?.id
+                    if (anime != null && episodeId != null) {
+                        LauncherShortcutHelper.updateAnimeResumeShortcut(
+                            context = this@PlayerActivity,
+                            uiPreferences = graph.uiPreferences,
+                            animeId = anime.id,
+                            episodeId = episodeId,
+                            title = anime.title,
+                            episodeName = episode.name,
+                        )
+                    }
                     if (switchMethod.hosterList != null) {
                         when {
                             switchMethod.hosterList.isEmpty() -> setInitialEpisodeError(

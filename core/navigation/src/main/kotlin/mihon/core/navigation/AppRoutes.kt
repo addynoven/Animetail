@@ -29,6 +29,15 @@ data object StatsRoute : NavKey
 data object StorageRoute : NavKey
 
 @Serializable
+data object LibraryUpdateErrorRoute : NavKey
+
+@Serializable
+data class RecommendsRoute(
+    val title: String,
+    val isManga: Boolean,
+) : NavKey
+
+@Serializable
 data object NetworkStreamRoute : NavKey
 
 @Serializable

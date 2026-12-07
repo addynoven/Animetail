@@ -250,6 +250,12 @@ data object SettingsMainScreen : NavKey {
             screen = SettingsSecurityScreen,
         ),
         Item(
+            titleRes = TLMR.strings.pref_category_power_user,
+            subtitleRes = TLMR.strings.pref_power_user_summary,
+            icon = MaterialSymbols.Rounded.Code,
+            screen = SettingsPowerUserScreen,
+        ),
+        Item(
             titleRes = MR.strings.pref_category_advanced,
             subtitleRes = MR.strings.pref_advanced_summary,
             icon = MaterialSymbols.Rounded.Code,

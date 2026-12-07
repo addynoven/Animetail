@@ -9,8 +9,10 @@ object Constants {
     const val URL_DISCORD = "https://discord.gg/wPRFW6ccDE"
 
     const val MANGA_EXTRA = "manga"
+    const val CHAPTER_EXTRA = "chapter"
 
     const val ANIME_EXTRA = "anime"
+    const val EPISODE_EXTRA = "episode"
 
     const val MAIN_ACTIVITY = "eu.kanade.tachiyomi.ui.main.MainActivity"
 

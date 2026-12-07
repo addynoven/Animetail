@@ -72,6 +72,7 @@ import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.cast.CastBackend
 import eu.kanade.tachiyomi.ui.player.cast.CastMiniController
+import eu.kanade.tachiyomi.ui.updates.RecentsTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -162,9 +163,13 @@ sealed interface TopLevelRoute : NavKey {
 
         @Composable
         override fun options(isSelected: Boolean): TabOptions {
+            val context = LocalContext.current
+            val combinedRecents by remember { context.appGraph.uiPreferences.combinedRecentsTab }.collectAsState()
             val image = AnimatedImageVector.animatedVectorResource(R.drawable.anim_updates_enter)
             return TabOptions(
-                title = stringResource(MR.strings.label_recent_updates),
+                title = stringResource(
+                    if (combinedRecents) tachiyomi.i18n.tail.TLMR.strings.label_recents else MR.strings.label_recent_updates,
+                ),
                 icon = rememberAnimatedVectorPainter(image, isSelected),
             )
         }
@@ -176,7 +181,8 @@ sealed interface TopLevelRoute : NavKey {
         override fun isEnabled(): Boolean {
             val context = LocalContext.current
             val showNavHistory by remember { context.appGraph.uiPreferences.showNavHistory }.collectAsState()
-            return showNavHistory
+            val combinedRecents by remember { context.appGraph.uiPreferences.combinedRecentsTab }.collectAsState()
+            return showNavHistory && !combinedRecents
         }
 
         @Composable
@@ -336,7 +342,13 @@ fun HomeScreen() {
                             MangaLibraryTab()
                         }
                         entry<TopLevelRoute.Updates> {
-                            UpdatesTab()
+                            val context = LocalContext.current
+                            val combinedRecents by remember { context.appGraph.uiPreferences.combinedRecentsTab }.collectAsState()
+                            if (combinedRecents) {
+                                RecentsTab()
+                            } else {
+                                UpdatesTab()
+                            }
                         }
                         entry<TopLevelRoute.History> {
                             HistoriesTab()

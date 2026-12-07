@@ -392,6 +392,9 @@
     <string name="ext_installing">Installing</string>
     <string name="ext_installed">Installed</string>
     <string name="ext_trust">Trust</string>
+    <string name="ext_trust_all">Trust all untrusted (%1$d)</string>
+    <string name="ext_trust_all_confirm_title">Trust %1$d extensions?</string>
+    <string name="ext_trust_all_confirm_message">Malicious extensions can read any stored login credentials or execute arbitrary code.\n\nOnly trust signatures you recognise. By trusting these %1$d extensions, you accept these risks.</string>
     <string name="ext_untrusted">Untrusted</string>
     <string name="ext_filtered">Filtered</string>
     <string name="ext_not_loaded">Not loaded</string>
