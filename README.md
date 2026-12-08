@@ -1,7 +1,11 @@
 <div align="center">
 
 <a href="https://github.com/addynoven/Animetail/releases/latest">
-    <img src="./.github/assets/icon.png" alt="Neon Manga logo" title="Neon Manga logo" width="140"/>
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/icon-dark.png" />
+        <source media="(prefers-color-scheme: light)" srcset="./.github/assets/icon.png" />
+        <img src="./.github/assets/icon.png" alt="Neon Manga logo" title="Neon Manga logo" width="140"/>
+    </picture>
 </a>
 
 # Neon Manga
