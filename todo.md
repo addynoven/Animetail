@@ -1,4 +1,4 @@
-# Animetail — TODO / Batch Work Queue
+# Neon Manga — TODO / Batch Work Queue
 
 > **How we work here:** items pile up in this file first, then we implement them **as one batch**,
 > build **once**, install on the test device **once**, and test everything in a single session.
@@ -12,27 +12,41 @@
 
 | ID | Title | Area | Source | Default | Status |
 |---|---|---|---|---|---|
-| T-01 | Trust all / batch-trust extensions in one tap | Extensions · Trust | Custom | Always on | 🚧 Implemented (pending device test) |
-| T-02 | Extension store health audit (remove dead Suwayomi, etc.) | Extensions · Stores | Audit | Always on | 🚧 Implemented (pending device test) |
-| T-03 | Seed anime extension stores by default (anime tab is empty) | Extensions · Anime | Audit | Always on | 🚧 Implemented (pending device test) |
-| T-04 | Saved-search chips on Manga + SY menu on Anime (`G1`) | Browse · Search | SY | On | 🚧 Implemented (pending device test) |
-| T-05 | Manga Feed tab & `SourceFeedScreen` (`G6`) | Browse · Feed | SY | On | 🚧 Implemented (pending device test) |
-| T-06 | Bulk favourite in Browse via top-bar toggle (`G5`) | Browse · Multi-select | Komikku | On | 🚧 Implemented (pending device test) |
-| T-07 | Clean titles — strip `[...]` / `(...)` tags in entry edit (`G3`) | Entry · Metadata | SY | On (action) | 🚧 Implemented (pending device test) |
-| T-08 | Merge multiple entries into one unified entry (`G7`) | Library · Merge | SY | On (action) | 🚧 Implemented (pending device test) |
-| T-09 | External Recommendations (`exh/recs/` AniList/MAL + search) (`G8-B`) | Entry · Discovery | SY | On (button) | 🚧 Implemented (pending device test) |
-| T-10 | Library update-error screen with 1-tap migrate (`G12`) | More · Updates | Komikku | More | 🚧 Implemented (pending device test) |
-| T-11 | Drag & drop manual library sorting (`G13`) | Library · Sort | J2K | Sort mode | 🚧 Implemented (pending device test) |
-| T-12 | Collapsible categories in vertical library (`G17`) | Library · Power-user | J2K | Off (Settings toggle) | 🚧 Implemented (pending device test) |
-| T-13 | Dynamic launcher shortcuts — resume last read/watched (`G20`) | System · Shortcuts | J2K | Off (Settings toggle) | 🚧 Implemented (pending device test) |
-| T-14 | Combined Recents feed/tab option (`G14`) | Navigation · Power-user | J2K | Off (Settings toggle) | 🚧 Implemented (pending device test) |
-| T-15 | Fast-scroll thumb on Browse lists/grids (`G21`) | Browse · Power-user | Komikku | Off (Settings toggle) | 🚧 Implemented (pending device test) |
+| T-01 | Trust all / batch-trust extensions in one tap | Extensions · Trust | Custom | Always on | ✅ In use (6 h daily use, 2026-12-08) |
+| T-02 | Extension store health audit (remove dead Suwayomi, etc.) | Extensions · Stores | Audit | Always on | ✅ In use (6 h daily use, 2026-12-08) |
+| T-03 | Seed anime extension stores by default (anime tab is empty) | Extensions · Anime | Audit | Always on | ✅ In use (6 h daily use, 2026-12-08) |
+| T-04 | Saved-search chips on Manga + SY menu on Anime (`G1`) | Browse · Search | SY | On | ✅ In use (6 h daily use, 2026-12-08) |
+| T-05 | Manga Feed tab & `SourceFeedScreen` (`G6`) | Browse · Feed | SY | On | ✅ In use (6 h daily use, 2026-12-08) |
+| T-06 | Bulk favourite in Browse via top-bar toggle (`G5`) | Browse · Multi-select | Komikku | On | ✅ In use (6 h daily use, 2026-12-08) |
+| T-07 | Clean titles — strip `[...]` / `(...)` tags in entry edit (`G3`) | Entry · Metadata | SY | On (action) | ✅ In use (6 h daily use, 2026-12-08) |
+| T-08 | Merge multiple entries into one unified entry (`G7`) | Library · Merge | SY | On (action) | ✅ In use (6 h daily use, 2026-12-08) |
+| T-09 | External Recommendations (`exh/recs/` AniList/MAL + search) (`G8-B`) | Entry · Discovery | SY | On (button) | ✅ In use (6 h daily use, 2026-12-08) |
+| T-10 | Library update-error screen with 1-tap migrate (`G12`) | More · Updates | Komikku | More | ✅ In use (6 h daily use, 2026-12-08) |
+| T-11 | Drag & drop manual library sorting (`G13`) | Library · Sort | J2K | Sort mode | ✅ In use (6 h daily use, 2026-12-08) |
+| T-12 | Collapsible categories in vertical library (`G17`) | Library · Power-user | J2K | Off (Settings toggle) | ✅ In use (6 h daily use, 2026-12-08) |
+| T-13 | Dynamic launcher shortcuts — resume last read/watched (`G20`) | System · Shortcuts | J2K | Off (Settings toggle) | ✅ In use (6 h daily use, 2026-12-08) |
+| T-14 | Combined Recents feed/tab option (`G14`) | Navigation · Power-user | J2K | Off (Settings toggle) | ✅ In use (6 h daily use, 2026-12-08) |
+| T-15 | Fast-scroll thumb on Browse lists/grids (`G21`) | Browse · Power-user | Komikku | Off (Settings toggle) | ✅ In use (6 h daily use, 2026-12-08) |
 
 ### Fork Audit Notes (G1–G21)
 - **Already in Animetail (no work needed):** `G4` Smart background (`ReaderTheme.AUTOMATIC`), `G8-A` Source-scraped Related strip (`RelatedMangasRow` / `RelatedAnimesScreen`), `G9` Docked Read/Resume FAB (`SmallExtendedFloatingActionButton`).
 - **Dropped / Rejected:** `G2`, `G10` (keep current `Banners.kt`), `G11`, `G15`, `G16`, `G18` (EH gallery URL batch-add only), `G19` (non-existent pref).
 
 Status legend: 📋 Planned · 🚧 In progress · ✅ Verified on device · ❌ Blocked · 💭 Idea only
+
+---
+
+## Platform & New Media Queue (`Neon Manga`)
+
+> **Goal:** Turn Neon Manga into a modular platform where users control every media mode (Manga / Anime / Live TV / Audio) from Settings, and third-party devs can build extensions for any of them. Each item below gets its own sub-branch off `custom`.
+
+| ID | Title | Area | Branch | Default | Status |
+|---|---|---|---|---|---|
+| P-01 | Modular mode toggles in Settings (Manga / Anime / Live TV / Audio) | Core · Settings | `feat/mode-toggles` | Manga + Anime on; Live TV + Audio off | 📋 Planned |
+| P-02 | Legal Live TV (`iptv-org/iptv`) M3U source/extension via `mpv` | Extensions · Live TV | `feat/iptv-extension` | Off (opt-in) | 📋 Planned |
+| P-03 | Audio Extension API + `NeonPlayer` background service integration | Extensions · Audio | `feat/audio-extensions` | Off (opt-in) | 📋 Planned |
+| P-04 | Cherry-pick best `NeonPlayer` UX/gesture upgrades into `mpv` player | Player · UX | `feat/neonplayer-ux` | Opt-in / Core | 📋 Planned |
+| P-05 | Extension SDK template & docs for third-party devs (Manga/Anime/IPTV/Audio) | Docs · SDK | `docs/extension-sdk` | — | 📋 Planned |
 
 ---
 
