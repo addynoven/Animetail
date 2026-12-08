@@ -1,0 +1,81 @@
+name: Safe Upstream Sync
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    if: github.repository == 'addynoven/Animetail'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure git user
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Fast-forward master from Animetailapp/Animetail
+        run: |
+          git remote add upstream https://github.com/Animetailapp/Animetail.git
+          git fetch upstream master
+          git fetch origin master
+          git checkout -B master origin/master
+          git merge --ff-only upstream/master
+          git push origin master
+
+      - name: Test-merge master into custom
+        id: merge
+        run: |
+          git fetch origin custom
+          git checkout -B sync/upstream-master origin/custom
+          if git merge-base --is-ancestor origin/master HEAD; then
+            echo "status=uptodate" >> "$GITHUB_OUTPUT"
+            echo "Already up to date with upstream/master."
+            exit 0
+          fi
+
+          if git merge --no-edit origin/master; then
+            git push -f origin sync/upstream-master
+            echo "status=clean" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort
+            echo "status=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build release check on clean merge
+        if: steps.merge.outputs.status == 'clean'
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - name: Verify release compilation
+        if: steps.merge.outputs.status == 'clean'
+        run: ./gradlew :app:compileReleaseKotlin --no-daemon
+
+      - name: Auto-update custom on clean build
+        if: steps.merge.outputs.status == 'clean'
+        run: |
+          git push origin sync/upstream-master:custom
+          git push origin --delete sync/upstream-master || true
+
+      - name: Open issue on merge conflict
+        if: steps.merge.outputs.status == 'conflict'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "Upstream sync conflict ($(date -u +%Y-%m-%d))" \
+            --body "Daily merge from \`master\` into \`custom\` hit a merge conflict. \`custom\` was left untouched — resolve locally with \`git fetch origin && git merge master\`."
+          exit 1
