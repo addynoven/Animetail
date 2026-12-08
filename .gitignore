@@ -18,6 +18,9 @@ app/**/assets/client_secrets.json
 
 # Configuration files
 local.properties
+keystore.properties
+*.keystore
+*.jks
 
 # macOS specific files
 .DS_Store
