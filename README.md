@@ -9,14 +9,11 @@
 ### Custom Animetail fork with TachiyomiSY / Komikku features.
 Discover, read, and watch anime, manga, and series on Android — combining Animetail with SY, Komikku, and J2K power-user tools.
 
-[![GitHub downloads](https://img.shields.io/github/downloads/addynoven/Animetail/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/addynoven/Animetail/releases)
-[![Sync & Release](https://img.shields.io/github/actions/workflow/status/addynoven/Animetail/sync-upstream.yml?branch=custom&label=sync%20%26%20release&labelColor=27303D)](https://github.com/addynoven/Animetail/actions/workflows/sync-upstream.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/addynoven/Animetail?labelColor=27303D&color=818cf8)](/LICENSE)
+[Releases](https://github.com/addynoven/Animetail/releases) · [Sync & Release Actions](https://github.com/addynoven/Animetail/actions/workflows/sync-upstream.yml) · [Apache-2.0 License](/LICENSE)
 
 ## Download
 
-[![Download Latest Release](https://img.shields.io/github/v/release/addynoven/Animetail?include_prereleases&label=Download%20APK&labelColor=06599d&color=043b69&logo=android&logoColor=white)](https://github.com/addynoven/Animetail/releases/latest)
-[![Upstream Animetail](https://img.shields.io/github/release/Animetailapp/Animetail.svg?maxAge=3600&label=Upstream&labelColor=2c2c47&color=1c1c39)](https://github.com/Animetailapp/Animetail/releases)
+**[Download Latest APK (`v0.21.2.0-custom`)](https://github.com/addynoven/Animetail/releases/latest)** · [Upstream Releases](https://github.com/Animetailapp/Animetail/releases)
 
 *Requires Android 8.0 or higher.*
 
