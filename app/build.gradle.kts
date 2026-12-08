@@ -50,6 +50,12 @@ android {
         val keystoreProperties = FileInputStream(keystorePropertiesFile).use { Properties().apply { load(it) } }
 
         signingConfigs {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
             named("debug") {
                 storeFile = file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
@@ -67,6 +73,11 @@ android {
         val release = getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
+
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
 
             proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
         }
