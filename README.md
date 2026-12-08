@@ -1,28 +1,22 @@
 <div align="center">
 
-<a href="https://aniyomi.org">
+<a href="https://github.com/addynoven/Animetail/releases/latest">
     <img src="./.github/assets/icon.png" alt="animetail logo" title="animetail logo" width="80"/>
 </a>
 
-# Animetail [App](#)
+# Animetail (Custom Fork)
 
-### Full-featured player and reader, based on ~~Tachiyomi~~ Mihon.
-Discover and watch anime, cartoons, series, and more – easier than ever on your Android device.
+### Custom Animetail fork with TachiyomiSY / Komikku features.
+Discover, read, and watch anime, manga, and series on Android — combining Animetail with SY, Komikku, and J2K power-user tools.
 
-📰 **News:** [Gnews](https://akiled.org)
-
-[![Discord server](https://img.shields.io/discord/1196139193664028762.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/fvskrQZb9j)
-[![Gnews](https://img.shields.io/badge/News-Gnews-blue?logo=rss&logoColor=white)](https://akiled.org)
-[![GitHub downloads](https://img.shields.io/github/downloads/Animetailapp/animetail/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/Animetailapp/Animetail/releases)
-
-[![CI](https://img.shields.io/github/actions/workflow/status/Animetailapp/animetail/build_push.yml?labelColor=27303D)](https://github.com/Animetailapp/Animetail/actions/workflows/build_push.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/Animetailapp/Animetail?labelColor=27303D&color=818cf8)](/LICENSE)
-[![Crowdin](https://badges.crowdin.net/animetail/localized.svg)](https://crowdin.com/project/animetail)
+[![GitHub downloads](https://img.shields.io/github/downloads/addynoven/Animetail/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/addynoven/Animetail/releases)
+[![Sync & Release](https://img.shields.io/github/actions/workflow/status/addynoven/Animetail/sync-upstream.yml?branch=custom&label=sync%20%26%20release&labelColor=27303D)](https://github.com/addynoven/Animetail/actions/workflows/sync-upstream.yml)
+[![License: Apache-2.0](https://img.shields.io/github/license/addynoven/Animetail?labelColor=27303D&color=818cf8)](/LICENSE)
 
 ## Download
 
-[![Animetail Stable](https://img.shields.io/github/release/Animetailapp/animetail.svg?maxAge=3600&label=Stable&labelColor=06599d&color=043b69)](https://github.com/Animetailapp/Animetail/releases)
-[![Animetail Preview](https://img.shields.io/github/v/release/Animetailapp/animetail-preview.svg?maxAge=3600&label=Beta&labelColor=2c2c47&color=1c1c39)](https://github.com/Animetailapp/animetail-preview/releases)
+[![Download Latest Release](https://img.shields.io/github/v/release/addynoven/Animetail?include_prereleases&label=Download%20APK&labelColor=06599d&color=043b69&logo=android&logoColor=white)](https://github.com/addynoven/Animetail/releases/latest)
+[![Upstream Animetail](https://img.shields.io/github/release/Animetailapp/Animetail.svg?maxAge=3600&label=Upstream&labelColor=2c2c47&color=1c1c39)](https://github.com/Animetailapp/Animetail/releases)
 
 *Requires Android 8.0 or higher.*
 
@@ -77,6 +71,14 @@ Features include:
         * Page Preload
     * Komikku:
         * Repository visibility toggle, icon support, and name display
+* Custom Fork Additions:
+    * Saved searches inside the Filter modal (with Update / Add to feed / Delete)
+    * Manga sources in Browse Feed & bulk selection in Browse
+    * Clean Title button in Edit Info, Merge Entries, and AniList Recommendations
+    * Custom drag-and-drop library sort & Library Update Errors screen
+    * Batch "Trust all untrusted extensions" & default anime/manga extension stores
+    * Built-in E-Hentai & ExHentai sources + **Settings → E-Hentai**
+    * Opt-in **Settings → Power-user** toggles (collapsible categories, launcher shortcuts, Recents tab, Browse fast scroller)
 
 </div>
 
