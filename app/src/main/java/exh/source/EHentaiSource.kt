@@ -72,36 +72,69 @@ class EHentaiSource(
     override fun latestUpdatesParse(response: Response): MangasPage = parseGalleryList(response.asJsoup())
 
     override fun searchMangaRequest(page: Int, query: String, filters: FilterList): Request {
+        val toplistFilter = filters.filterIsInstance<ToplistOptions>().firstOrNull()
+        val selectedToplist = toplistFilter?.let { ToplistOption.entries.getOrNull(it.state) }
+        if (selectedToplist != null && selectedToplist != ToplistOption.NONE) {
+            val uri = Uri.parse("https://e-hentai.org/toplist.php").buildUpon()
+                .appendQueryParameter("tl", selectedToplist.index.toString())
+                .appendQueryParameter("p", (page - 1).toString())
+            return GET(uri.toString(), headers)
+        }
+
         val uri = Uri.parse(baseUrl).buildUpon()
+        val watched = filters.filterIsInstance<WatchedFilter>().firstOrNull()?.state == true
+        if (watched) {
+            uri.appendPath("watched")
+        }
         uri.appendQueryParameter("page", (page - 1).toString())
 
         if (query.isNotBlank()) {
             uri.appendQueryParameter("f_search", query.trim())
         }
 
-        var disabledCatsMask = 0
-        var hasCategorySelection = false
         filters.forEach { filter ->
             when (filter) {
                 is CategoryGroup -> {
-                    hasCategorySelection = true
-                    filter.state.forEach { cat ->
-                        if (!cat.state) {
-                            disabledCatsMask = disabledCatsMask or cat.bit
+                    val anyChecked = filter.state.any { it.state }
+                    if (anyChecked) {
+                        val disabledMask = filter.state.fold(0) { acc, cat ->
+                            if (!cat.state) acc or cat.bit else acc
+                        }
+                        if (disabledMask != 0) {
+                            uri.appendQueryParameter("f_cats", disabledMask.toString())
                         }
                     }
                 }
-                is MinRatingFilter -> {
-                    if (filter.state > 0) {
-                        uri.appendQueryParameter("f_sr", "on")
-                        uri.appendQueryParameter("f_srdd", (filter.state + 1).toString())
+                is AdvancedGroup -> {
+                    filter.state.forEach { adv ->
+                        when (adv) {
+                            is AdvancedOption -> if (adv.state) {
+                                uri.appendQueryParameter(adv.param, "on")
+                            }
+                            is MinRatingFilter -> if (adv.state > 0) {
+                                uri.appendQueryParameter("f_sr", "on")
+                                uri.appendQueryParameter("f_srdd", (adv.state + 1).toString())
+                            }
+                            is PageOption -> if (adv.state.isNotBlank()) {
+                                if (uri.build().getQueryParameters("f_sp").isEmpty()) {
+                                    uri.appendQueryParameter("f_sp", "on")
+                                }
+                                uri.appendQueryParameter(adv.queryKey, adv.state.trim())
+                            }
+                            else -> {}
+                        }
+                    }
+                }
+                is JumpSeekFilter -> if (filter.state.isNotBlank()) {
+                    val value = filter.state.trim()
+                    if (value.all { it.isDigit() || it == '-' } && value.contains('-')) {
+                        uri.appendQueryParameter("seek", value)
+                    } else {
+                        uri.appendQueryParameter("jump", value)
                     }
                 }
                 else -> {}
             }
-        }
-        if (hasCategorySelection && disabledCatsMask != 0) {
-            uri.appendQueryParameter("f_cats", disabledCatsMask.toString())
         }
 
         return GET(uri.toString(), headers)
@@ -262,10 +295,13 @@ class EHentaiSource(
     }
 
     override fun getFilterList(): FilterList = FilterList(
-        Filter.Header("Categories"),
+        Filter.Header("Note: Toplists ignore other parameters!"),
+        ToplistOptions(),
+        Filter.Separator(),
+        WatchedFilter(),
         CategoryGroup(
             listOf(
-                CategoryFilter("Doujinshi", 2),
+                CategoryFilter("Dōjinshi", 2),
                 CategoryFilter("Manga", 4),
                 CategoryFilter("Artist CG", 8),
                 CategoryFilter("Game CG", 16),
@@ -277,15 +313,48 @@ class EHentaiSource(
                 CategoryFilter("Misc", 1),
             ),
         ),
-        MinRatingFilter(),
+        AdvancedGroup(
+            listOf(
+                AdvancedOption("Browse Expunged Galleries", "f_sh"),
+                AdvancedOption("Require Gallery Torrent", "f_sto"),
+                MinRatingFilter(),
+                PageOption("Minimum Pages", "f_spf"),
+                PageOption("Maximum Pages", "f_spt"),
+                AdvancedOption("Disable custom Language filters", "f_sfl"),
+                AdvancedOption("Disable custom Uploader filters", "f_sfu"),
+                AdvancedOption("Disable custom Tag filters", "f_sft"),
+            ),
+        ),
+        JumpSeekFilter(),
     )
 
-    private class CategoryFilter(name: String, val bit: Int) : Filter.CheckBox(name, true)
-    private class CategoryGroup(categories: List<CategoryFilter>) : Filter.Group<CategoryFilter>("Categories", categories)
+    private enum class ToplistOption(val humanName: String, val index: Int) {
+        NONE("None", 0),
+        ALL_TIME("All time", 11),
+        PAST_YEAR("Past year", 12),
+        PAST_MONTH("Past month", 13),
+        YESTERDAY("Yesterday", 15),
+        ;
+
+        override fun toString(): String = humanName
+    }
+
+    private class ToplistOptions : Filter.Select<ToplistOption>(
+        "Toplists",
+        ToplistOption.entries.toTypedArray(),
+    )
+
+    private class WatchedFilter : Filter.CheckBox("Watched List", false)
+    private class CategoryFilter(name: String, val bit: Int) : Filter.CheckBox(name, false)
+    private class CategoryGroup(categories: List<CategoryFilter>) : Filter.Group<CategoryFilter>("Genres", categories)
+    private class AdvancedOption(name: String, val param: String) : Filter.CheckBox(name, false)
+    private class PageOption(name: String, val queryKey: String) : Filter.Text(name)
     private class MinRatingFilter : Filter.Select<String>(
         "Minimum Rating",
         arrayOf("Any", "2 stars", "3 stars", "4 stars", "5 stars"),
     )
+    private class AdvancedGroup(options: List<Filter<*>>) : Filter.Group<Filter<*>>("Advanced Options", options)
+    private class JumpSeekFilter : Filter.Text("Jump/Seek")
 
     companion object {
         const val EHENTAI_SOURCE_ID = 6907L
