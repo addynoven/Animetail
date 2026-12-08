@@ -1,13 +1,13 @@
 <div align="center">
 
 <a href="https://github.com/addynoven/Animetail/releases/latest">
-    <img src="./.github/assets/icon.png" alt="animetail logo" title="animetail logo" width="80"/>
+    <img src="./.github/assets/icon.png" alt="Neon Manga logo" title="Neon Manga logo" width="140"/>
 </a>
 
-# Animetail (Custom Fork)
+# Neon Manga
 
 ### Custom Animetail fork with TachiyomiSY / Komikku features.
-Discover, read, and watch anime, manga, and series on Android — combining Animetail with SY, Komikku, and J2K power-user tools.
+Discover, read, and watch manga, anime, and series on Android — combining Animetail with SY, Komikku, and J2K power-user tools.
 
 [Releases](https://github.com/addynoven/Animetail/releases) · [Sync & Release Actions](https://github.com/addynoven/Animetail/actions/workflows/sync-upstream.yml) · [Apache-2.0 License](/LICENSE)
 
@@ -68,7 +68,7 @@ Features include:
         * Page Preload
     * Komikku:
         * Repository visibility toggle, icon support, and name display
-* Custom Fork Additions:
+* Neon Manga:
     * Saved searches inside the Filter modal (with Update / Add to feed / Delete)
     * Manga sources in Browse Feed & bulk selection in Browse
     * Clean Title button in Edit Info, Merge Entries, and AniList Recommendations
