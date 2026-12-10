@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.source.novel
 
 import app.cash.quickjs.QuickJs
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -170,6 +172,78 @@ class LnReaderJsLibsTest {
             """.trimIndent(),
         )
         assertEquals("ok", out)
+    }
+
+    @Test
+    fun `cheerio matches real cheerio 1_0 on every public instance method`() {
+        val ops = javaClass.getResource("/lnreader/cheerio-ops.js")!!.readText()
+        val expected = javaClass.getResource("/lnreader/cheerio-expected.json")!!.readText().trim()
+        val out = runNode(
+            "var __LOAD = __require('cheerio').load;\n" + ops + "\nconsole.log(JSON.stringify(__out));",
+        )
+        // compare op by op so a failure names the method
+        val exp = Json.parseToJsonElement(expected).jsonObject
+        val got = Json.parseToJsonElement(out).jsonObject
+        val bad = exp.keys.filter { exp[it].toString() != got[it].toString() }
+        assertTrue(bad.isEmpty(), "cheerio ops differ from real cheerio: ${bad.joinToString { "$it expected=${exp[it]} got=${got[it]}" }}")
+    }
+
+    @Test
+    fun `FreeWebNovel chapter chain addBack contents filter works`() {
+        val out = runNode(
+            """
+            var ${'$'} = __require('cheerio').load('<div class="txt"><p>One <b>two</b></p><p>three</p></div>');
+            ${'$'}('.txt, #chr-content').find('*').addBack().contents().filter(function (i, el) { return el.type === 'text'; })
+                .each(function (i, el) { el.data = el.data.toUpperCase(); });
+            console.log(${'$'}('.txt').html());
+            """.trimIndent(),
+        )
+        assertEquals("<p>ONE <b>TWO</b></p><p>THREE</p>", out)
+    }
+
+    @Test
+    fun `calling a cheerio method that does not exist names it`() {
+        val out = runNode(
+            """
+            var ${'$'} = __require('cheerio').load('<p>x</p>');
+            var msg = null;
+            try { ${'$'}('p').noSuchMethod(); } catch (e) { msg = e.message; }
+            console.log(msg + '|' + (${'$'}('p').then === undefined) + '|' + JSON.stringify(${'$'}('p').length));
+            """.trimIndent(),
+        )
+        assertEquals("cheerio method '.noSuchMethod()' is not supported by the Animetail LNReader runtime|true|1", out)
+    }
+
+    @Test
+    fun `cheerio xmlMode keeps case, cdata and self closing tags`() {
+        val out = runNode(
+            """
+            var ${'$'} = __require('cheerio').load('<?xml version="1.0"?><pkg><Item id="a" href="x"/><t><![CDATA[a<b]]></t></pkg>', { xmlMode: true });
+            console.log(JSON.stringify([${'$'}('Item').attr('href'), ${'$'}('t').text(), ${'$'}.xml()]));
+            """.trimIndent(),
+        )
+        assertEquals("""["x","a<b","<?xml version=\"1.0\"?><pkg><Item id=\"a\" href=\"x\"/><t><![CDATA[a<b]]></t></pkg>"]""", out)
+    }
+
+    @Test
+    fun `htmlparser2 parser supports pause and the open tag name and attribute hooks`() {
+        val out = runNode(
+            """
+            var Parser = __require('htmlparser2').Parser;
+            var log = [];
+            var p = new Parser({
+                onopentagname: function (n) { log.push('name:' + n); },
+                onattribute: function (k, v) { log.push(k + '=' + v); },
+                onopentag: function (n) { log.push('open:' + n); },
+                ontext: function (t) { log.push('text:' + t); },
+                onclosetag: function (n) { log.push('close:' + n); if (n === 'p') p.pause(); }
+            });
+            p.write('<div a="1"><p>hi</p><p>never</p></div>');
+            p.end();
+            console.log(log.join(','));
+            """.trimIndent(),
+        )
+        assertEquals("name:div,a=1,open:div,name:p,open:p,text:hi,close:p", out)
     }
 
     private fun mockClient(html: String): OkHttpClient = OkHttpClient.Builder()

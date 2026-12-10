@@ -214,7 +214,14 @@ class LnReaderQuickJsRunner(
             function HtmlParser(handlers) {
                 this.h = handlers || {};
                 this._buf = '';
+                this._paused = false;
+                this.startIndex = 0;
+                this.endIndex = 0;
             }
+            HtmlParser.prototype.pause = function() { this._paused = true; };
+            HtmlParser.prototype.resume = function() { this._paused = false; };
+            HtmlParser.prototype.reset = function() { this._buf = ''; this._paused = false; this.startIndex = 0; this.endIndex = 0; };
+            HtmlParser.prototype.parseComplete = function(data) { this.write(data); this.end(); };
             HtmlParser.prototype.isVoidElement = function(name) {
                 return !!__VOID_TAGS[String(name || '').toLowerCase()];
             };
@@ -226,6 +233,7 @@ class LnReaderQuickJsRunner(
                 this._buf = '';
                 var i = 0, len = s.length;
                 while (i < len) {
+                    if (this._paused) return;
                     var lt = s.indexOf('<', i);
                     if (lt === -1) {
                         if (this.h.ontext) this.h.ontext(__decodeEntities(s.slice(i)));
@@ -234,8 +242,10 @@ class LnReaderQuickJsRunner(
                     if (lt > i && this.h.ontext) {
                         this.h.ontext(__decodeEntities(s.slice(i, lt)));
                     }
+                    if (this._paused) return;
                     if (s.substr(lt, 4) === '<!--') {
                         var endC = s.indexOf('-->', lt + 4);
+                        if (this.h.oncomment) this.h.oncomment(s.slice(lt + 4, endC === -1 ? len : endC));
                         i = endC === -1 ? len : endC + 3;
                         continue;
                     }
@@ -260,7 +270,16 @@ class LnReaderQuickJsRunner(
                     while ((m = attrRe.exec(attrStr)) !== null) {
                         attribs[m[1].toLowerCase()] = __decodeEntities(m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : (m[4] || '')));
                     }
+                    this.startIndex = lt;
+                    this.endIndex = gt;
+                    if (this.h.onopentagname) this.h.onopentagname(tagName);
+                    if (this.h.onattribute) {
+                        for (var an in attribs) {
+                            if (Object.prototype.hasOwnProperty.call(attribs, an)) this.h.onattribute(an, attribs[an], '"');
+                        }
+                    }
                     if (this.h.onopentag) this.h.onopentag(tagName, attribs);
+                    if (this._paused) return;
                     if (!selfClosing && (tagName === 'script' || tagName === 'style')) {
                         var closeTagRe = new RegExp('</' + tagName + '\\s*>', 'i');
                         var rest = s.slice(i);
@@ -274,7 +293,7 @@ class LnReaderQuickJsRunner(
                         continue;
                     }
                     if (selfClosing || this.isVoidElement(tagName)) {
-                        if (this.h.onclosetag) this.h.onclosetag(tagName);
+                        if (this.h.onclosetag) this.h.onclosetag(tagName, true);
                     }
                 }
                 if (this.h.onend) this.h.onend();
@@ -335,16 +354,21 @@ class LnReaderQuickJsRunner(
                         var body = init.body !== undefined && init.body !== null ? String(init.body) : null;
                         var raw = __native.fetch(String(url), String(method), JSON.stringify(headers), body);
                         var res = JSON.parse(raw);
-                        return Promise.resolve({
+                        var response = {
                             ok: res.ok,
                             status: res.status,
                             url: res.url,
                             headers: {
-                                get: function(k) { return res.headers[String(k).toLowerCase()] || null; }
+                                get: function(k) { return res.headers[String(k).toLowerCase()] || null; },
+                                has: function(k) { return Object.prototype.hasOwnProperty.call(res.headers, String(k).toLowerCase()); }
                             },
                             text: function() { return Promise.resolve(res.body); },
-                            json: function() { return Promise.resolve(JSON.parse(res.body)); }
-                        });
+                            json: function() { return Promise.resolve(JSON.parse(res.body)); },
+                            // The native bridge only carries text, so binary bodies are NOT preserved here.
+                            arrayBuffer: function() { return Promise.resolve(new TextEncoder().encode(res.body).buffer); },
+                            clone: function() { return response; }
+                        };
+                        return Promise.resolve(response);
                     };
                     return {
                         fetchApi: fetchApi,
@@ -383,13 +407,17 @@ class LnReaderQuickJsRunner(
                     };
                 },
                 '@libs/storage': function() {
+                    var webStore = { get: function() { return {}; } };
                     return {
                         storage: {
                             get: function(k) { return __storageMap[k]; },
                             set: function(k, v) { __storageMap[k] = v; },
                             delete: function(k) { delete __storageMap[k]; },
-                            clearAll: function() { __storageMap = {}; }
-                        }
+                            clearAll: function() { __storageMap = {}; },
+                            getAllKeys: function() { return Object.keys(__storageMap); }
+                        },
+                        localStorage: webStore,
+                        sessionStorage: webStore
                     };
                 },
                 'htmlparser2': function() { return { Parser: HtmlParser }; },

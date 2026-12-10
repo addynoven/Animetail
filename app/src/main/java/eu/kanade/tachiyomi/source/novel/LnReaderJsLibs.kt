@@ -57,13 +57,13 @@ function __makeCheerio() {
     // ---------- nodes ----------
     function Node(type) {
         this.type = type; this.parent = null; this.prev = null; this.next = null;
-        if (type === 'text' || type === 'comment' || type === 'directive') { this.data = ''; }
+        if (type === 'text' || type === 'comment' || type === 'directive' || type === 'cdata') { this.data = ''; }
         else { this.name = ''; this.attribs = {}; this.children = []; }
     }
     function def(name, get) { Object.defineProperty(Node.prototype, name, { get: get, configurable: true }); }
     def('tagName', function () { return this.name; });
     def('nodeName', function () { return this.name ? this.name.toUpperCase() : (this.type === 'text' ? '#text' : '#comment'); });
-    def('nodeType', function () { return this.type === 'text' ? 3 : this.type === 'comment' ? 8 : this.type === 'root' ? 9 : this.type === 'directive' ? 10 : 1; });
+    def('nodeType', function () { return this.type === 'text' ? 3 : this.type === 'comment' ? 8 : this.type === 'cdata' ? 4 : this.type === 'root' ? 9 : this.type === 'directive' ? 10 : 1; });
     def('childNodes', function () { return this.children; });
     def('parentNode', function () { return this.parent; });
     def('nextSibling', function () { return this.next; });
@@ -92,16 +92,16 @@ function __makeCheerio() {
     }
 
     // ---------- parser ----------
-    function parseAttrs(str) {
+    function parseAttrs(str, xml) {
         var attribs = {}, m, re = /([^\s=\/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
         while ((m = re.exec(str)) !== null) {
-            var k = m[1].toLowerCase();
+            var k = xml ? m[1] : m[1].toLowerCase();
             if (Object.prototype.hasOwnProperty.call(attribs, k)) continue;
             attribs[k] = decode(m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : (m[4] || '')));
         }
         return attribs;
     }
-    function parseFragment(html) {
+    function parseFragment(html, xml) {
         var root = new Node('root');
         var stack = [root];
         var s = String(html == null ? '' : html), i = 0, len = s.length;
@@ -123,16 +123,21 @@ function __makeCheerio() {
                 i = ec === -1 ? len : ec + 3; continue;
             }
             var next = s.charAt(lt + 1);
+            if (xml && s.substr(lt, 9) === '<![CDATA[') {
+                var ecd = s.indexOf(']]>', lt + 9);
+                var cdn = new Node('cdata'); cdn.data = s.slice(lt + 9, ecd === -1 ? len : ecd); add(cdn);
+                i = ecd === -1 ? len : ecd + 3; continue;
+            }
             if (next === '!' || next === '?') {
                 var e1 = s.indexOf('>', lt + 1);
                 var dir = s.slice(lt + 1, e1 === -1 ? len : e1);
-                if (/^!doctype/i.test(dir)) { var dn = new Node('directive'); dn.data = dir; add(dn); }
+                if (/^!doctype/i.test(dir) || (xml && dir.charAt(0) === '?')) { var dn = new Node('directive'); dn.data = dir; if (xml) dn.raw = '<' + dir + '>'; add(dn); }
                 i = e1 === -1 ? len : e1 + 1; continue;
             }
             if (next === '/') {
                 var e2 = s.indexOf('>', lt + 2);
                 if (e2 === -1) { addText(decode(s.slice(lt))); break; }
-                var cn = s.slice(lt + 2, e2).trim().split(/\s+/)[0].toLowerCase();
+                var cn = s.slice(lt + 2, e2).trim().split(/\s+/)[0]; if (!xml) cn = cn.toLowerCase();
                 i = e2 + 1;
                 for (var k = stack.length - 1; k > 0; k--) {
                     if (stack[k].name === cn) { stack.length = k; break; }
@@ -152,18 +157,20 @@ function __makeCheerio() {
             var selfClose = inner.charAt(inner.length - 1) === '/';
             if (selfClose) inner = inner.slice(0, -1);
             var sp = inner.search(/[\s\/]/);
-            var name = (sp === -1 ? inner : inner.slice(0, sp)).toLowerCase();
-            var el = new Node(name === 'script' ? 'script' : name === 'style' ? 'style' : 'tag');
-            el.name = name; el.attribs = parseAttrs(sp === -1 ? '' : inner.slice(sp));
-            var cl = CLOSES[name];
+            var name = sp === -1 ? inner : inner.slice(0, sp);
+            if (!xml) name = name.toLowerCase();
+            var el = new Node(!xml && name === 'script' ? 'script' : !xml && name === 'style' ? 'style' : 'tag');
+            el.name = name; el.attribs = parseAttrs(sp === -1 ? '' : inner.slice(sp), xml);
+            if (xml) el.__xml = true;
+            var cl = xml ? null : CLOSES[name];
             if (cl) { while (cl[top().name]) stack.length--; }
-            else if (CLOSES_P[name] && top().name === 'p') stack.length--;
-            if (name === 'tr' && top().name === 'table') {
+            else if (!xml && CLOSES_P[name] && top().name === 'p') stack.length--;
+            if (!xml && name === 'tr' && top().name === 'table') {
                 var tb = new Node('tag'); tb.name = 'tbody'; add(tb); stack.push(tb);
             }
             add(el);
-            if (VOID[name] || selfClose && !RAW[name]) continue;
-            if (RAW[name]) {
+            if ((!xml && VOID[name]) || selfClose && (xml || !RAW[name])) continue;
+            if (!xml && RAW[name]) {
                 var re2 = new RegExp('</' + name + '\\s*>', 'i'), rest = s.slice(i), cm = re2.exec(rest);
                 var rawEnd = cm ? i + cm.index : len;
                 if (rawEnd > i) { var t = new Node('text'); t.data = s.slice(i, rawEnd); t.parent = el; el.children.push(t); }
@@ -218,15 +225,17 @@ function __makeCheerio() {
     function outer(n) {
         if (n.type === 'text') return n.parent && RAW[n.parent.name] ? n.data : escText(n.data);
         if (n.type === 'comment') return '<!--' + n.data + '-->';
-        if (n.type === 'directive') return '<!DOCTYPE html>';
+        if (n.type === 'directive') return n.raw || '<!DOCTYPE html>';
+        if (n.type === 'cdata') return '<![CDATA[' + n.data + ']]>';
         if (n.type === 'root') return inner(n);
         var a = '';
         for (var k in n.attribs) if (Object.prototype.hasOwnProperty.call(n.attribs, k)) a += ' ' + k + '="' + escAttr(String(n.attribs[k])) + '"';
+        if (n.__xml) return n.children.length ? '<' + n.name + a + '>' + inner(n) + '</' + n.name + '>' : '<' + n.name + a + '/>';
         return '<' + n.name + a + '>' + (VOID[n.name] ? '' : inner(n) + '</' + n.name + '>');
     }
     function inner(n) { return (n.children || []).map(outer).join(''); }
     function textOf(n) {
-        if (n.type === 'text') return n.data;
+        if (n.type === 'text' || n.type === 'cdata') return n.data;
         if (n.type === 'comment' || n.type === 'directive' || !n.children) return '';
         var out = '';
         for (var i = 0; i < n.children.length; i++) out += textOf(n.children[i]);
@@ -411,7 +420,7 @@ function __makeCheerio() {
     }
     function matchCompound(el, c) {
         if (!isTag(el)) return false;
-        if (c.tag && el.name !== c.tag) return false;
+        if (c.tag && (el.__xml ? el.name.toLowerCase() : el.name) !== c.tag) return false;
         for (var i = 0; i < c.tests.length; i++) if (!testOne(el, c.tests[i])) return false;
         return true;
     }
@@ -509,7 +518,7 @@ function __makeCheerio() {
         return list.slice().sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
     }
 
-    var §ctx = null;
+    function revOrder(self, list) { return self.length > 1 ? docOrder(uniq(list)).reverse() : list; }
     function make(nodes, prevObj, root) {
         var o = Object.create(Cheerio.prototype);
         o.length = nodes.length;
@@ -526,7 +535,7 @@ function __makeCheerio() {
     var P = Cheerio.prototype;
     function arr(self) { return Array.prototype.slice.call(self, 0, self.length); }
     function derive(self, nodes) { return make(nodes, self, self._root); }
-    function tagsOnly(self) { return arr(self).filter(isTag); }
+    function tagsOnly(self) { return arr(self).filter(function (n) { return isTag(n) || n.type === 'root'; }); }
     function filterBy(self, nodes, sel) {
         if (sel == null) return nodes;
         if (typeof sel === 'string') return nodes.filter(function (n) { return matchesSel(n, sel); });
@@ -544,8 +553,9 @@ function __makeCheerio() {
     P.index = function (sel) {
         if (!this.length) return -1;
         if (sel === undefined) { var n = this[0]; return n.parent ? n.parent.children.filter(isTag).indexOf(n) : 0; }
-        var set = typeof sel === 'string' ? select(sel, [this._root]) : (sel.length !== undefined ? arr(sel) : [sel]);
-        return set.indexOf(this[0]);
+        if (typeof sel === 'string') return select(sel, [this._root]).indexOf(this[0]);
+        var needle = sel.length !== undefined && !sel.type ? sel[0] : sel;
+        return arr(this).indexOf(needle);
     };
     P.end = function () { return this.prevObject || make([], null, this._root); };
     P.find = function (sel) {
@@ -572,7 +582,7 @@ function __makeCheerio() {
     P.parents = function (sel) {
         var out = [];
         arr(this).forEach(function (n) { for (var p = n.parent; p && p.type !== 'root'; p = p.parent) out.push(p); });
-        return derive(this, filterBy(this, uniq(out), sel));
+        return derive(this, filterBy(this, revOrder(this, uniq(out)), sel));
     };
     P.parentsUntil = function (until, sel) {
         var out = [];
@@ -582,7 +592,7 @@ function __makeCheerio() {
                 out.push(p);
             }
         });
-        return derive(this, filterBy(this, uniq(out), sel));
+        return derive(this, filterBy(this, revOrder(this, uniq(out)), sel));
     };
     P.closest = function (sel) {
         var out = [];
@@ -605,7 +615,7 @@ function __makeCheerio() {
             }
         });
         out = uniq(out);
-                return derive(self, filterBy(self, out, sel));
+        return derive(self, filterBy(self, out, sel));
     }
     P.nextAll = function (sel) { return walkSibs(this, 1, null, sel, false); };
     P.prevAll = function (sel) { return walkSibs(this, -1, null, sel, false); };
@@ -680,9 +690,11 @@ function __makeCheerio() {
             Object.keys(name).forEach(function (k) { self.attr(k, name[k]); });
             return this;
         }
+        if (name === undefined) { var n0 = this[0]; return n0 && n0.attribs ? n0.attribs : undefined; }
         if (value === undefined) {
             var n = this[0];
             if (!n || !n.attribs) return undefined;
+            if (Object.prototype.hasOwnProperty.call(n.attribs, name)) return n.attribs[name];
             var key = String(name).toLowerCase();
             return Object.prototype.hasOwnProperty.call(n.attribs, key) ? n.attribs[key] : undefined;
         }
@@ -764,15 +776,35 @@ function __makeCheerio() {
         return this;
     };
     function §one(n) { return make([n], null, null); }
-    P.css = function (name, value) {
-        var n = this[0];
-        if (value === undefined && typeof name === 'string') {
-            if (!n || !n.attribs || !n.attribs.style) return undefined;
-            var m = new RegExp('(?:^|;)\\s*' + name + '\\s*:\\s*([^;]*)', 'i').exec(n.attribs.style);
-            return m ? m[1].trim() : undefined;
+    function styleMap(str) {
+        var out = {};
+        String(str || '').split(';').forEach(function (d) {
+            var i = d.indexOf(':');
+            if (i > 0) { var k = d.slice(0, i).trim(); if (k) out[k] = d.slice(i + 1).trim(); }
+        });
+        return out;
+    }
+    function styleStr(map) { return Object.keys(map).map(function (k) { return k + ': ' + map[k] + ';'; }).join(' '); }
+    P.css = function (prop, val) {
+        if (prop === undefined || (typeof prop === 'string' && val === undefined)) {
+            var n = this[0];
+            if (!n || !n.attribs) return undefined;
+            var m = styleMap(n.attribs.style);
+            return prop === undefined ? m : m[prop];
         }
+        var set = typeof prop === 'object' ? prop : (function () { var o = {}; o[prop] = val; return o; })();
+        tagsOnly(this).forEach(function (n, i) {
+            var m = styleMap(n.attribs.style);
+            Object.keys(set).forEach(function (k) {
+                var v = typeof set[k] === 'function' ? set[k].call(n, i, m[k]) : set[k];
+                if (v === null || v === undefined || v === '') delete m[k]; else m[k] = String(v);
+            });
+            var out = styleStr(m);
+            if (out) n.attribs.style = out; else delete n.attribs.style;
+        });
         return this;
     };
+    P.detach = function (sel) { return this.remove(sel); };
     P.remove = function (sel) {
         var nodes = sel ? filterBy(this, arr(this), sel) : arr(this);
         nodes.forEach(detach);
@@ -796,6 +828,7 @@ function __makeCheerio() {
     function cloneNode(n) {
         var c = new Node(n.type);
         if (n.data !== undefined) c.data = n.data;
+        if (n.__xml) c.__xml = true;
         if (n.name !== undefined) { c.name = n.name; c.attribs = {}; for (var k in n.attribs) c.attribs[k] = n.attribs[k]; c.children = n.children.map(cloneNode); relink(c); }
         return c;
     }
@@ -847,13 +880,125 @@ function __makeCheerio() {
     };
     function descendantsFirst(n) { var c = n.children; for (var i = 0; c && i < c.length; i++) if (isTag(c[i])) return c[i]; return null; }
     P.clone = function () { return derive(this, arr(this).map(cloneNode)); };
-    P.serialize = function () { return ''; };
+    function formFields(self) {
+        var out = [];
+        arr(self).forEach(function (n) {
+            if (!isTag(n)) return;
+            if (n.name === 'form') descendants(n, []).forEach(function (c) { out.push(c); }); else out.push(n);
+        });
+        return out.filter(function (n) {
+            if (!/^(input|select|textarea|keygen)§/.test(n.name) || n.attribs.disabled !== undefined || !n.attribs.name) return false;
+            var t = String(n.attribs.type || '').toLowerCase();
+            if (/^(submit|button|image|reset|file)§/.test(t)) return false;
+            if (/^(checkbox|radio)§/.test(t) && n.attribs.checked === undefined) return false;
+            return true;
+        });
+    }
+    P.serializeArray = function () {
+        var res = [];
+        formFields(this).forEach(function (n) {
+            var name = n.attribs.name;
+            if (n.name === 'select') {
+                var opts = descendants(n, []).filter(function (o) { return o.name === 'option' && o.attribs.selected !== undefined; });
+                if (!opts.length) { var f = descendants(n, []).filter(function (o) { return o.name === 'option'; })[0]; if (f) opts = [f]; }
+                opts.forEach(function (o) { res.push({ name: name, value: o.attribs.value !== undefined ? o.attribs.value : textOf(o) }); });
+            } else {
+                res.push({ name: name, value: n.name === 'textarea' ? textOf(n) : (n.attribs.value !== undefined ? n.attribs.value : '') });
+            }
+        });
+        return res;
+    };
+    P.serialize = function () {
+        return this.serializeArray().map(function (p) { return encodeURIComponent(p.name) + '=' + encodeURIComponent(p.value).replace(/%20/g, '+'); }).join('&');
+    };
+    P.addBack = function (sel) {
+        return this.prevObject ? this.add(sel ? this.prevObject.filter(sel) : this.prevObject) : this;
+    };
+    P.insertAfter = function (target) { var t = §wrapTarget(target, this._root); t.after(this); return this; };
+    P.insertBefore = function (target) { var t = §wrapTarget(target, this._root); t.before(this); return this; };
+    P.replaceAll = function (target) { §wrapTarget(target, this._root).replaceWith(this); return this; };
+    P.unwrap = function (sel) {
+        this.parent(sel).not('body').each(function (i, p) {
+            var kids = p.children.slice();
+            §one(p).replaceWith(kids);
+        });
+        return this;
+    };
+    P.wrapInner = function (w) {
+        tagsOnly(this).forEach(function (t, i) {
+            var wr = toNodes(typeof w === 'function' ? w.call(t, i, t) : w)[0];
+            if (!wr) return;
+            wr = cloneNode(wr);
+            var leaf = wr; while (descendantsFirst(leaf)) leaf = descendantsFirst(leaf);
+            var kids = t.children.slice();
+            insert(leaf, kids, leaf.children.length);
+            insert(t, [wr], 0);
+        });
+        return this;
+    };
+    P.wrapAll = function (w) {
+        var first = this[0];
+        if (!first || !first.parent) return this;
+        var wr = toNodes(typeof w === 'function' ? w.call(first, 0, first) : w)[0];
+        if (!wr) return this;
+        wr = cloneNode(wr);
+        var leaf = wr; while (descendantsFirst(leaf)) leaf = descendantsFirst(leaf);
+        var p = first.parent, i = p.children.indexOf(first);
+        insert(p, [wr], i);
+        insert(leaf, arr(this), leaf.children.length);
+        return this;
+    };
+    P.splice = function () { return Array.prototype.splice.apply(this, arguments); };
+    function extractValue(self, spec) {
+        if (typeof spec === 'string') spec = { selector: spec, value: 'textContent' };
+        var el = spec.selector ? self.find(spec.selector) : self;
+        var v = spec.value === undefined ? 'textContent' : spec.value;
+        function one(node) {
+            var §n = §one(node);
+            if (typeof v === 'function') return v(node, '', {});
+            if (typeof v === 'string') {
+                if (v === 'textContent') return §n.text();
+                if (v === 'innerHTML') return §n.html();
+                if (v === 'outerHTML') return §n.outerHTML();
+                return §n.attr(v);
+            }
+            return extractObject(§n, v);
+        }
+        return one;
+    }
+    function extractObject(self, map) {
+        var out = {};
+        Object.keys(map).forEach(function (key) {
+            var spec = map[key];
+            if (Array.isArray(spec)) {
+                var inner = spec[0], f = extractValue(self, inner);
+                var els = (typeof inner === 'string' ? self.find(inner) : (inner.selector ? self.find(inner.selector) : self));
+                out[key] = arr(els).map(f);
+            } else {
+                var els2 = typeof spec === 'string' ? self.find(spec) : (spec.selector ? self.find(spec.selector) : self);
+                out[key] = els2.length ? extractValue(self, spec)(els2[0]) : undefined;
+            }
+        });
+        return out;
+    }
+    P.extract = function (map) { return extractObject(this, map); };
 
-    function Doc(root, isDoc) {
+
+    // Calling a cheerio/jQuery method we do not implement fails with a message naming it.
+    var PASS = { type: 1, attribs: 1, parentNode: 1, nodeValue: 1, then: 1, catch: 1, finally: 1, toJSON: 1, inspect: 1, constructor: 1, nodeType: 1, tagName: 1, name: 1, nodeName: 1, asymmetricMatch: 1, length: 1, valueOf: 1, toString: 1, prevObject: 1, _root: 1 };
+    Cheerio.prototype = new Proxy(P, {
+        get: function (target, key, receiver) {
+            if (key in target || typeof key !== 'string' || PASS[key] || /^\d+§/.test(key)) return Reflect.get(target, key, receiver);
+            return function () { throw new Error("cheerio method '." + key + "()' is not supported by the Animetail LNReader runtime"); };
+        }
+    });
+    Cheerio.prototype.constructor = Cheerio;
+
+    function Doc(root, xml) {
         function §(sel, ctx) {
             if (sel == null || sel === '') return make([], null, root);
             if (typeof sel === 'string') {
-                if (/^\s*</.test(sel)) return make(parseFragment(sel.trim()).children, null, root);
+                if (/^\s*</.test(sel)) return make(parseFragment(sel.trim(), xml).children, null, root);
                 var roots;
                 if (ctx === undefined || ctx === null) roots = [root];
                 else if (typeof ctx === 'string') roots = select(ctx, [root]);
@@ -876,14 +1021,17 @@ function __makeCheerio() {
         §._root = root;
         §.contains = function (a, b) { for (var p = b && b.parent; p; p = p.parent) if (p === a) return true; return false; };
         §.parseHTML = function (h) { return parseFragment(h).children; };
+        §.merge = function (a, b) { Array.prototype.push.apply(a, Array.prototype.slice.call(b)); return a; };
+        §.extract = function (map) { return extractObject(§.root(), map); };
         §.fn = Cheerio.prototype;
         §.load = load;
         return §;
     }
     function load(html, options, isDocument) {
+        var xml = !!(options && (options.xmlMode || options.xml));
         var frag = isDocument === false;
-        if (html && typeof html === 'object' && html.type) return Doc(html);
-        return Doc(frag ? parseFragment(html) : parseDocument(html));
+        if (html && typeof html === 'object' && html.type) return Doc(html, xml);
+        return Doc(xml ? parseFragment(html, true) : frag ? parseFragment(html) : parseDocument(html), xml);
     }
     var lib = {
         load: load, loadBuffer: function (b) { return load(String(b)); },
