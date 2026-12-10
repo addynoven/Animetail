@@ -140,8 +140,19 @@ interface CatalogueSource : MangaSource {
         val handler = CoroutineExceptionHandler { _, e -> exceptionHandler(e) }
         if (!disableRelatedMangas) {
             supervisorScope {
-                if (supportsRelatedMangas) launch(handler) { getRelatedMangaListByExtension(manga, pushResults) }
-                if (!disableRelatedMangasBySearch) launch(handler) { getRelatedMangaListBySearch(manga, pushResults) }
+                // The keyword search is the last resort: it only runs when the extension had nothing.
+                var pushedByExtension = false
+                if (supportsRelatedMangas) {
+                    launch(handler) {
+                        getRelatedMangaListByExtension(manga) { pair, completed ->
+                            pushedByExtension = true
+                            pushResults(pair, completed)
+                        }
+                    }.join()
+                }
+                if (!pushedByExtension && !disableRelatedMangasBySearch) {
+                    launch(handler) { getRelatedMangaListBySearch(manga, pushResults) }
+                }
             }
         }
     }
@@ -199,20 +210,23 @@ interface CatalogueSource : MangaSource {
     }
 
     /**
-     * Get related mangas by searching for each keywords from manga's title.
+     * Get related mangas by searching the full title and then its longest keywords, one search each.
      *
+     * @param maxKeywords how many keywords are searched besides the full title, longest first.
      * @return a list of <keyword, related mangas>
      * @since komikku/extensions-lib 1.6
      */
     suspend fun getRelatedMangaListBySearch(
         manga: SManga,
         pushResults: suspend (relatedManga: Pair<String, List<SManga>>, completed: Boolean) -> Unit,
+        maxKeywords: Int = Int.MAX_VALUE,
     ) {
-        val words = HashSet<String>()
+        val words = LinkedHashSet<String>()
         words.add(manga.title)
-        val lowercaseTitle = manga.title.lowercase()
-        if (manga.title != lowercaseTitle) words.add(lowercaseTitle)
         manga.title.stripKeywordForRelatedMangas()
+            .distinct()
+            .sortedByDescending { it.length }
+            .take(maxKeywords)
             .filterNot { word -> words.any { it.lowercase() == word } }
             .onEach { words.add(it) }
         if (words.isEmpty()) return

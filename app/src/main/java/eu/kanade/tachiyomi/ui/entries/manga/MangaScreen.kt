@@ -411,25 +411,22 @@ private fun MangaDetailContent(
         onEditNotesClicked = {
             navigator.push(MangaNotesRoute(mangaId = successState.manga.id))
         },
-        getMangaState = { viewModel.getManga(initialManga = it) },
-        onRelatedMangasScreenClick = {
-            if (successState.isRelatedMangasFetched == null) {
-                scope.launchIO { viewModel.fetchRelatedMangasFromSource(onDemand = true) }
-            }
-            showRelatedMangasScreen()
-        },
-        onRelatedMangaClick = {
+        // KMK -->
+        onRelatedMangasScreenClick = showRelatedMangasScreen,
+        onRelatedMangaClick = { relatedManga ->
             scope.launch {
-                val manga = withIOContext { viewModel.networkToLocalManga.getLocal(it) }
-                navigator.push(MangaRoute(manga.id, true))
+                // Entries from the source website or the keyword search are not in the database yet.
+                val local = relatedManga.takeIf { it.id > 0 }
+                    ?: withIOContext { viewModel.networkToLocalManga.getLocal(relatedManga) }
+                navigator.push(MangaRoute(local.id, !local.favorite))
             }
         },
-        onRelatedMangaLongClick = {
-            scope.launch {
-                val manga = withIOContext { viewModel.networkToLocalManga.getLocal(it) }
-                navigator.push(MangaRoute(manga.id, true))
-            }
+        onRelatedMangaLongClick = { relatedManga ->
+            navigator.push(GlobalMangaSearchRoute(relatedManga.title))
         },
+        onRelatedMediaClick = { media -> navigator.push(GlobalMangaSearchRoute(media.title)) },
+        onRefreshRelatedClick = { viewModel.loadRelatedTitles(forceRefresh = true) },
+        // KMK <--
         onMultiBookmarkClicked = viewModel::bookmarkChapters,
         onMultiMarkAsReadClicked = viewModel::markChaptersRead,
         onMarkPreviousAsReadClicked = viewModel::markPreviousChapterRead,

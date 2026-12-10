@@ -95,10 +95,6 @@ class UiPreferences(
 
     // SY <--
     // KMK -->
-    val expandRelatedAnimes: Preference<Boolean> = preferenceStore.getBoolean("expand_related_animes", true)
-
-    val relatedAnimesInOverflow: Preference<Boolean> = preferenceStore.getBoolean("related_animes_in_overflow", false)
-
     val showHomeOnRelatedAnimes: Preference<Boolean> = preferenceStore.getBoolean("show_home_on_related_animes", true)
 
     val showCast: Preference<Boolean> = preferenceStore.getBoolean("show_cast", true)

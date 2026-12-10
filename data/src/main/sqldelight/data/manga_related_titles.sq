@@ -1,0 +1,69 @@
+CREATE TABLE manga_related_ids(
+    manga_id INTEGER NOT NULL,
+    provider_id TEXT NOT NULL,
+    external_id TEXT,
+    resolved_at INTEGER NOT NULL,
+    PRIMARY KEY(manga_id, provider_id),
+    FOREIGN KEY(manga_id) REFERENCES manga (id)
+    ON DELETE CASCADE
+);
+
+CREATE TABLE manga_related_titles(
+    manga_id INTEGER NOT NULL,
+    section TEXT NOT NULL,
+    sort_order INTEGER NOT NULL,
+    provider_id TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    cover_url TEXT,
+    format TEXT,
+    year INTEGER,
+    score INTEGER,
+    is_adult INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    PRIMARY KEY(manga_id, section, sort_order),
+    FOREIGN KEY(manga_id) REFERENCES manga (id)
+    ON DELETE CASCADE
+);
+
+CREATE TABLE manga_related_fetch(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    fetched_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY(manga_id) REFERENCES manga (id)
+    ON DELETE CASCADE
+);
+
+getResolvedId:
+SELECT external_id, resolved_at
+FROM manga_related_ids
+WHERE manga_id = :mangaId AND provider_id = :providerId;
+
+putResolvedId:
+INSERT OR REPLACE INTO manga_related_ids(manga_id, provider_id, external_id, resolved_at)
+VALUES (:mangaId, :providerId, :externalId, :resolvedAt);
+
+getExpiresAt:
+SELECT expires_at
+FROM manga_related_fetch
+WHERE manga_id = :mangaId;
+
+putFetched:
+INSERT OR REPLACE INTO manga_related_fetch(manga_id, fetched_at, expires_at)
+VALUES (:mangaId, :fetchedAt, :expiresAt);
+
+getTitles:
+SELECT section, provider_id, external_id, title, cover_url, format, year, score, is_adult, kind
+FROM manga_related_titles
+WHERE manga_id = :mangaId
+ORDER BY section ASC, sort_order ASC;
+
+insertTitle:
+INSERT OR REPLACE INTO manga_related_titles(
+    manga_id, section, sort_order, provider_id, external_id, title, cover_url, format, year, score, is_adult, kind
+)
+VALUES (:mangaId, :section, :sortOrder, :providerId, :externalId, :title, :coverUrl, :format, :year, :score, :isAdult, :kind);
+
+deleteTitles:
+DELETE FROM manga_related_titles
+WHERE manga_id = :mangaId;

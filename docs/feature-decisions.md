@@ -118,4 +118,17 @@ tested on a device.
 | Cache | Migration 150 (`anime_related_fetch.expires_at`): finished standalone 30 days, airing 3 days, franchise 7 days. A tracker linked later invalidates it. Overflow action "Refresh related" refetches on demand. |
 | Settings | Settings > Browse > "Related titles": Watch order, Recommendations, Use AniList, Search related titles as last resort. Appearance toggles expand/overflow/home for the old row removed (preferences kept for manga). |
 | Tests | `RelatedTitlesOrchestratorTest` (fallback ordering, budgets, TTL), `GraphRelatedProviderTest` (budget with a fake AniList, standalone), `FranchiseOrderTest` (batched = sequential), `RelatedCachePolicyTest`, `WatchOrderTest`. |
-| Not yet | Manga and novels (same orchestrator, manga DB tables and migration), new-spin-off badge, other providers. Keyword results are not cached. |
+| Not yet | New-spin-off badge, other providers. Keyword results are not cached. |
+
+**Manga and novels (2026-12-10, same day).** Built and unit tested, **not yet tested on a device**.
+
+| | |
+|---|---|
+| What | Manga and novel entry screens get the same two always-visible sections, **Reading order** (hidden when standalone, side stories behind a visible chip) and **Recommendations**, in the old "Suggestions" slot, in the compact and the large layout. Same tiered orchestrator, TitleMatcher, FranchiseOrder, WatchOrder and section composable as anime. |
+| Novels | A novel is a manga entry with an LNReader source. AniList is asked for the NOVEL family (a MANGA with format NOVEL), so a manga and its light novel are never mixed (`RelatedFamily`). |
+| Tiers | Order: providers only (manga extensions have no typed relations). Recommendations: the source website's suggestions (`getRelatedMangaListByExtension`), then AniList, then the keyword search as the last resort. `CatalogueSource.getRelatedMangaList` no longer runs the keyword search in parallel with the extension. |
+| Call budget, cache | As anime: cached 0; tracker id and standalone 1; no id and standalone 2; any series at most 4. Status-aware time to live. Tracker id from the AniList `MangaTrack`. Overflow action "Refresh related". |
+| Storage | Manga DB migration 48: `manga_related_ids`, `manga_related_titles`, `manga_related_fetch`. Additive. The anime DB (149/150) is separate. |
+| Settings | The Settings > Browse > "Related titles" group applies to anime, manga and novels. Unused `expand_related_animes` / `related_animes_in_overflow` preferences removed. |
+| Tests | `MangaRelatedTitlesTest` (fallback order, call budget, standalone, cache, time to live, NOVEL vs MANGA family). |
+| Not yet | A device check (a manga with sequels, a one shot, a Royal Road novel, a title AniList cannot match, upgrade over an install for migration 48). |

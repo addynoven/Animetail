@@ -21,6 +21,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import tachiyomi.domain.related.RelationEdge
 import tachiyomi.domain.related.model.RelatedEntryType
+import tachiyomi.domain.related.model.RelatedFamily
 import tachiyomi.domain.related.model.RelatedKind
 import tachiyomi.domain.related.model.RelatedMedia
 import tachiyomi.domain.related.model.RelatedQuery
@@ -122,11 +123,7 @@ class AnilistRelatedProvider(
         )
     }
 
-    private fun familyOf(media: Media): RelatedEntryType = when {
-        media.type == "ANIME" -> RelatedEntryType.ANIME
-        media.format == "NOVEL" -> RelatedEntryType.NOVEL
-        else -> RelatedEntryType.MANGA
-    }
+    private fun familyOf(media: Media): RelatedEntryType = RelatedFamily.of(media.type, media.format)
 
     private suspend fun request(query: String, variables: JsonObject): Response = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
@@ -140,13 +137,9 @@ class AnilistRelatedProvider(
         client.newCall(request).awaitSuccess().use { json.decodeFromString<Response>(it.body.string()) }
     }
 
-    private fun Media.matchesFamily(type: RelatedEntryType): Boolean = when (type) {
-        RelatedEntryType.ANIME -> this.type == "ANIME"
-        RelatedEntryType.MANGA -> this.type == "MANGA" && format != "NOVEL"
-        RelatedEntryType.NOVEL -> this.type == "MANGA" && format == "NOVEL"
-    }
+    private fun Media.matchesFamily(type: RelatedEntryType): Boolean = RelatedFamily.matches(type, this.type, format)
 
-    private fun RelatedEntryType.toApiType() = if (this == RelatedEntryType.ANIME) "ANIME" else "MANGA"
+    private fun RelatedEntryType.toApiType() = RelatedFamily.apiType(this)
 
     private fun Media.allTitles(): List<String> {
         return listOfNotNull(title?.romaji, title?.english, title?.native) + synonyms.orEmpty()

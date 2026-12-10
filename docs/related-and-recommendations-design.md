@@ -1,6 +1,6 @@
 # Related titles, watch order and recommendations: design
 
-Status: phases 1 and 2 built 2026-12-10 and reshaped the same day into the tiered orchestrator of section 12 (see `docs/feature-decisions.md` T-17), the rest is design only. Date: 2026-12-10. Read `docs/RULES.md` first.
+Status: phases 1 and 2 built 2026-12-10 and reshaped the same day into the tiered orchestrator of section 12, and the same engine brought to manga and novels in section 13 (see `docs/feature-decisions.md` T-17), the rest is design only. Date: 2026-12-10. Read `docs/RULES.md` first.
 
 ## 1. Goal
 
@@ -214,13 +214,45 @@ the old answer keeps showing.
 
 One group, Settings > Browse > **Related titles**: Watch order, Recommendations, Use AniList,
 Search related titles as last resort (this one is the old `related_animes` preference, shared with
-manga, which still has its own row until its pass). The three old-row toggles in Appearance
-(expand, overflow, home) are removed from the UI; their preferences stay because the manga screen
-still reads them.
+manga and novels since section 13). The three old-row toggles in Appearance
+(expand, overflow, home) are removed from the UI; the preferences of expand and overflow were deleted in
+the manga pass, the "home" one is still read by the entry toolbar.
 
-### Reuse for manga and novels (next pass, not started)
+## 13. Manga and novels (built 2026-12-10)
 
-Everything above is entry-kind agnostic: `RelatedTitlesOrchestrator` takes a `RelatedTitlesStore`
-(the anime store is `AnimeRelatedTitlesRepository`) and providers, `GraphRelatedProvider` works for any
-`RelatedGraphApi`, and `AnilistRelatedProvider` already filters by anime/manga/novel family. The manga
-pass needs the manga-DB tables and migration, a `SyncMangaRelatedTitles`, and the same UI section.
+Same orchestrator, same two sections, same call budget and cache as section 12. Built and unit tested,
+**not yet tested on a device**.
+
+- **Entries.** A novel is a manga entry whose source is an LNReader plugin
+  (`LnReaderNovelSource.isLnReaderId`). `SyncMangaRelatedTitles` asks AniList for `NOVEL` then, `MANGA`
+  otherwise. AniList has no novel media type: a light novel is a `MANGA` with format `NOVEL`.
+  `RelatedFamily` (domain) holds that rule, so a manga is never matched with the light novel of the same
+  name and the other way round (`AnilistRelatedProvider` uses it for the search filter and for the relation
+  edges).
+- **Sections.** "Reading order" (hidden when standalone, side stories behind the visible chip) and
+  "Recommendations", in the slot where "Suggestions" used to be, in both the compact layout and the
+  large (two panel) layout. The old row, its expand/overflow/button variants and `RelatedMangasRow.kt` are
+  gone. "More like these..." stays as the button on the Recommendations title, only when the keyword search
+  produced the row. The composable is shared with anime (`RelatedTitlesSectionContent`).
+- **Tiers.** Order: manga extensions have no typed relations API, so the extension tier is empty and the
+  order always comes from the providers. Recommendations: (1) the source website's suggestions
+  (`getRelatedMangaListByExtension`, only when `supportsRelatedMangas`), (2) providers (AniList), (3) keyword
+  search, last resort, only when everything above is empty. `CatalogueSource.getRelatedMangaList` no longer
+  launches the extension and the keyword search in parallel (the same bug as the anime one), and
+  `getRelatedMangaListBySearch` takes `maxKeywords` (full title + the two longest words from the app).
+  LNReader plugins do not support related entries, so for novels it is AniList, then the keyword search.
+- **AniList id.** The `MangaTrack` of the AniList tracker (`remoteId`), else a strict title match cached
+  per entry (including "no match", 30 days).
+- **Cache (manga DB migration 48).** `manga_related_ids`, `manga_related_titles`, `manga_related_fetch`
+  (with `expires_at`), the same shape as the anime tables from 149/150, additive only. The anime DB is
+  separate and untouched. Status-aware time to live as for anime (finished standalone 30 days, airing 3
+  days, franchise or unknown 7 days). A tracker linked later makes the cache stale. Overflow action
+  **Refresh related** refetches past the cache.
+- **Settings.** The same Settings > Browse > "Related titles" group now applies to anime, manga and
+  novels (the labels say watch or reading order). The Appearance toggles for the old row were removed with
+  the anime pass; their preferences (`expand_related_animes`, `related_animes_in_overflow`) are deleted now
+  that nothing reads them.
+- **Tests.** `MangaRelatedTitlesTest`: fallback ordering for MANGA and NOVEL queries (website suggestions
+  first and AniList only for the order, AniList recommendations before the keyword search, keyword search
+  last and once and never in the order), call budget (one shot 2, 1 with a tracker; series at most 4),
+  cache and refresh, status-aware time to live, and the NOVEL vs MANGA vs ANIME family matching.
