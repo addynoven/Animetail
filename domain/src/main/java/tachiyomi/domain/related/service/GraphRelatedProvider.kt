@@ -19,6 +19,8 @@ class GraphNode(
     val recommendations: List<RelatedMedia> = emptyList(),
     /** `true` when the service says no more is coming soon, `null` when it does not say. */
     val finished: Boolean? = null,
+    /** Adaptations of the node and what it is based on, already classified ([RelatedKind.ADAPTATION], [RelatedKind.SOURCE]). */
+    val adaptations: List<RelatedMedia> = emptyList(),
 )
 
 /**
@@ -61,6 +63,15 @@ class GraphRelatedProvider(
         val rootNode = api.nodes(listOf(externalId), withRecommendations = want.recommendations).firstOrNull()
             ?: return RelatedTitles.EMPTY
         known[rootNode.media.externalId] = rootNode
+        // Some services only give relations for the root: its card falls back to what the entry itself knows.
+        val rootMedia = rootNode.media.copy(
+            title = rootNode.media.title.ifBlank { query.title },
+            coverUrl = rootNode.media.coverUrl ?: query.coverUrl,
+        )
+        val adaptations = rootNode.adaptations
+            .distinctBy { it.externalId }
+            .take(MAX_ADAPTATIONS)
+            .filterAdult(adult)
 
         val recommendations = if (want.recommendations) {
             rootNode.recommendations
@@ -73,7 +84,7 @@ class GraphRelatedProvider(
         if (!want.order) return RelatedTitles(recommendations = recommendations, finished = rootNode.finished)
 
         // Nothing is requested for a node already known, so a title without prequels and sequels is done here.
-        val franchise = FranchiseOrder.walk(rootNode.media) { batch ->
+        val franchise = FranchiseOrder.walk(rootMedia) { batch ->
             val missing = batch.map { it.externalId }.filter { it !in known }
             if (missing.isNotEmpty()) {
                 api.nodes(missing, withRecommendations = false).forEach { known[it.media.externalId] = it }
@@ -86,6 +97,7 @@ class GraphRelatedProvider(
             chain = if (hasOrder) franchise.chain.filterAdult(adult) else emptyList(),
             sideStories = franchise.sideStories.filterAdult(adult),
             recommendations = recommendations,
+            adaptations = adaptations,
             finished = rootNode.finished,
         )
     }
@@ -95,5 +107,6 @@ class GraphRelatedProvider(
 
     companion object {
         const val MAX_RECOMMENDATIONS = 12
+        const val MAX_ADAPTATIONS = 20
     }
 }

@@ -68,6 +68,7 @@ class AnilistRelatedProvider(
     private val client by lazy {
         network.client.newBuilder()
             .rateLimit(permits = 80, period = 1.minutes)
+            .withRelatedTimeouts()
             .build()
     }
 
@@ -103,18 +104,28 @@ class AnilistRelatedProvider(
 
     private fun Media.toNode(): GraphNode {
         val family = familyOf(this)
+        val adaptations = mutableListOf<RelatedMedia>()
+        val edges = relations?.edges.orEmpty().mapNotNull { edge ->
+            val node = edge.node ?: return@mapNotNull null
+            // An anime made from a novel, a manga behind an anime: another media type, so not part of the order.
+            if (edge.relationType == "ADAPTATION" || edge.relationType == "SOURCE") {
+                RelatedFamily.adaptationKind(family, familyOf(node))?.let { kind ->
+                    adaptations += node.toRelated(kind)
+                    return@mapNotNull null
+                }
+            }
+            val kind = edge.relationType.toKind() ?: return@mapNotNull null
+            if (familyOf(node) != family) return@mapNotNull null
+            RelationEdge(kind, node.toRelated(kind))
+        }
         return GraphNode(
             media = toRelated(RelatedKind.CURRENT),
-            edges = relations?.edges.orEmpty().mapNotNull { edge ->
-                val kind = edge.relationType.toKind() ?: return@mapNotNull null
-                val node = edge.node ?: return@mapNotNull null
-                if (familyOf(node) != family) return@mapNotNull null
-                RelationEdge(kind, node.toRelated(kind))
-            },
+            edges = edges,
             recommendations = recommendations?.nodes.orEmpty()
                 .mapNotNull { it.mediaRecommendation }
                 .filter { familyOf(it) == family }
                 .map { it.toRelated(RelatedKind.RECOMMENDATION) },
+            adaptations = adaptations.sortedBy { it.year ?: Int.MAX_VALUE },
             finished = when (status) {
                 "FINISHED" -> true
                 "RELEASING", "NOT_YET_RELEASED", "HIATUS" -> false
@@ -179,7 +190,7 @@ class AnilistRelatedProvider(
 
         "OTHER" -> RelatedKind.OTHER
 
-        // CHARACTER, SOURCE, COMPILATION and CONTAINS only say "shares something with", not "belongs to".
+        // CHARACTER, SOURCE (see toNode), COMPILATION and CONTAINS only say "shares something with", not "belongs to".
         else -> null
     }
 

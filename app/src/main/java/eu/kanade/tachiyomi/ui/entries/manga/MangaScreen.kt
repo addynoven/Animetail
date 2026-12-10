@@ -61,6 +61,7 @@ import logcat.LogPriority
 import mihon.app.di.appGraph
 import mihon.core.navigation.BrowseMangaSourceRoute
 import mihon.core.navigation.CategoryRoute
+import mihon.core.navigation.GlobalAnimeSearchRoute
 import mihon.core.navigation.GlobalMangaSearchRoute
 import mihon.core.navigation.HomeRoute
 import mihon.core.navigation.LocalAssistUrl
@@ -77,6 +78,7 @@ import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
+import tachiyomi.domain.related.model.RelatedKind
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 @Composable
@@ -424,7 +426,14 @@ private fun MangaDetailContent(
         onRelatedMangaLongClick = { relatedManga ->
             navigator.push(GlobalMangaSearchRoute(relatedManga.title))
         },
-        onRelatedMediaClick = { media -> navigator.push(GlobalMangaSearchRoute(media.title)) },
+        onRelatedMediaClick = { media ->
+            // Anime adaptations are searched in the anime sources.
+            if (media.kind == RelatedKind.ADAPTATION && media.isAnime) {
+                navigator.push(GlobalAnimeSearchRoute(media.title))
+            } else {
+                navigator.push(GlobalMangaSearchRoute(media.title))
+            }
+        },
         onRefreshRelatedClick = { viewModel.loadRelatedTitles(forceRefresh = true) },
         // KMK <--
         onMultiBookmarkClicked = viewModel::bookmarkChapters,

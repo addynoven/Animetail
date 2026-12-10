@@ -55,6 +55,7 @@ class MangaRelatedTitlesRepositoryImpl(
                     chain = bySection[SECTION_CHAIN].orEmpty(),
                     sideStories = bySection[SECTION_SIDE].orEmpty(),
                     recommendations = bySection[SECTION_RECOMMENDATION].orEmpty(),
+                    adaptations = bySection[SECTION_ADAPTATION].orEmpty(),
                 )
             }
     }
@@ -75,6 +76,7 @@ class MangaRelatedTitlesRepositoryImpl(
                 SECTION_CHAIN to titles.chain,
                 SECTION_SIDE to titles.sideStories,
                 SECTION_RECOMMENDATION to titles.recommendations,
+                SECTION_ADAPTATION to titles.adaptations,
             ).forEach { (section, items) ->
                 items.forEachIndexed { index, media ->
                     manga_related_titlesQueries.insertTitle(
@@ -113,5 +115,6 @@ class MangaRelatedTitlesRepositoryImpl(
         const val SECTION_CHAIN = "chain"
         const val SECTION_SIDE = "side"
         const val SECTION_RECOMMENDATION = "recommendation"
+        const val SECTION_ADAPTATION = "adaptation"
     }
 }

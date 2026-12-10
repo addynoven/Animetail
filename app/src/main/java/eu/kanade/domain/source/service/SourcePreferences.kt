@@ -145,6 +145,11 @@ class SourcePreferences(
 
     /** Fill the watch order and recommendations from AniList (after the extension's own). */
     val relatedUseAnilist = preferenceStore.getBoolean("related_use_anilist", true)
+
+    /** The providers asked after AniList, in this order: Jikan (MyAnimeList), Kitsu, MangaUpdates (manga and novels). */
+    val relatedUseJikan = preferenceStore.getBoolean("related_use_jikan", true)
+    val relatedUseKitsu = preferenceStore.getBoolean("related_use_kitsu", true)
+    val relatedUseMangaUpdates = preferenceStore.getBoolean("related_use_mangaupdates", true)
     // KMK <--
 
     val migrationAnimeSources: Preference<List<Long>> = preferenceStore.getLongArray(

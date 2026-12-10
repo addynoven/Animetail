@@ -82,8 +82,24 @@ fun <L> RelatedTitlesSectionContent(
     Column(modifier = modifier.padding(bottom = MaterialTheme.padding.medium)) {
         if (merged.hasOrder) {
             SectionTitle(orderTitle)
-            if (merged.chain.isNotEmpty()) {
+            // A chain of only "you are here" is not shown: a work with only adaptations has no chain.
+            if (merged.chain.any { it !is WatchOrder.Item.External || it.media.kind != RelatedKind.CURRENT }) {
                 ItemsRow(merged.chain, titleOf, coverOf, onRelatedClick, onRelatedLongClick, onRelatedMediaClick)
+            }
+            if (merged.adaptations.isNotEmpty()) {
+                // Always visible, never folded into the side stories chip.
+                val onlySources = merged.adaptations.all { it.media.kind == RelatedKind.SOURCE }
+                Text(
+                    text = stringResource(
+                        if (onlySources) TLMR.strings.related_based_on else TLMR.strings.related_adaptations,
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(
+                        start = MaterialTheme.padding.small,
+                        top = MaterialTheme.padding.small,
+                    ),
+                )
+                ItemsRow(merged.adaptations, titleOf, coverOf, onRelatedClick, onRelatedLongClick, onRelatedMediaClick)
             }
             if (merged.sideStories.isNotEmpty()) {
                 var expanded by rememberSaveable { mutableStateOf(false) }
@@ -205,6 +221,7 @@ private fun RelatedKind.labelRes() = when (this) {
     RelatedKind.SPIN_OFF -> TLMR.strings.related_kind_spin_off
     RelatedKind.ALTERNATIVE -> TLMR.strings.related_kind_alternative
     RelatedKind.ADAPTATION -> TLMR.strings.related_kind_adaptation
+    RelatedKind.SOURCE -> TLMR.strings.related_kind_source
     RelatedKind.SUMMARY -> TLMR.strings.related_kind_summary
     RelatedKind.OTHER,
     RelatedKind.RECOMMENDATION,

@@ -20,7 +20,7 @@ object RelatedCachePolicy {
 
     fun ttlMillis(titles: RelatedTitles): Long = when {
         titles.finished == false -> AIRING_TTL
-        titles.finished == true && !titles.hasOrder -> STANDALONE_FINISHED_TTL
+        titles.finished == true && !titles.showsOrderSection -> STANDALONE_FINISHED_TTL
         else -> DEFAULT_TTL
     }
 }

@@ -98,6 +98,21 @@ data object SettingsBrowseScreen : SearchableSettings {
                         subtitle = stringResource(TLMR.strings.pref_related_use_anilist_summary),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.relatedUseJikan,
+                        title = stringResource(TLMR.strings.pref_related_use_jikan),
+                        subtitle = stringResource(TLMR.strings.pref_related_use_jikan_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.relatedUseKitsu,
+                        title = stringResource(TLMR.strings.pref_related_use_kitsu),
+                        subtitle = stringResource(TLMR.strings.pref_related_use_kitsu_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.relatedUseMangaUpdates,
+                        title = stringResource(TLMR.strings.pref_related_use_mangaupdates),
+                        subtitle = stringResource(TLMR.strings.pref_related_use_mangaupdates_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = sourcePreferences.relatedAnimes,
                         title = stringResource(TLMR.strings.pref_related_search_fallback),
                         subtitle = stringResource(TLMR.strings.pref_related_search_fallback_summary),

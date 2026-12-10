@@ -256,3 +256,60 @@ Same orchestrator, same two sections, same call budget and cache as section 12. 
   first and AniList only for the order, AniList recommendations before the keyword search, keyword search
   last and once and never in the order), call budget (one shot 2, 1 with a tracker; series at most 4),
   cache and refresh, status-aware time to live, and the NOVEL vs MANGA vs ANIME family matching.
+
+## 14. Adaptations and a hardened provider chain (built 2026-12-10)
+
+Built and unit tested, **not yet tested on a device**. The verified facts about each service, the endpoints,
+rate limits and id mapping are in `docs/related-providers.md`.
+
+### Adaptations (Part A)
+
+- **Model.** `RelatedTitles.adaptations` (cross-media works) and `RelatedKind.SOURCE` ("Based on"). Cached as a
+  fourth `section` value (`adaptation`) in the existing `*_related_titles` text column: **no migration** (manga
+  DB stays at 48, anime DB at 150). A cached answer from before this change has no adaptations until it expires
+  or "Refresh related" is used.
+- **Rule** (`RelatedFamily.adaptationKind`, by media type of the entry and the other work): anime entry + manga
+  or novel = `SOURCE`; manga entry + anime = `ADAPTATION`, + novel = `SOURCE`; novel entry + anime or manga =
+  `ADAPTATION`. Same media type stays an ordinary side story as before.
+- **Where.** AniList `ADAPTATION` and `SOURCE` edges are no longer dropped when the other work has another media
+  type (`toNode`); Jikan "Adaptation", Kitsu `adaptation`, MangaUpdates "Adapted From" feed the same list.
+- **UI.** A visible row in the order section between the chain and the side-stories chip, headed "Adaptations"
+  (or "Based on" when it only holds sources). Cards are captioned "Adaptation" / "Based on". A tap opens a global
+  search of the work's media type (`GlobalAnimeSearchRoute` or `GlobalMangaSearchRoute`, decided by
+  `RelatedMedia.isAnime`). The side-story chip is untouched.
+- **Standalone shortcut.** `hasOrder` still means "a real chain or side stories", so a work with only
+  adaptations has an empty chain and the provider drops the lone "you are here" card. The new
+  `showsOrderSection` (= `hasOrder || adaptations.isNotEmpty()`) decides whether the section appears: the
+  adaptations row shows alone, without a chain. `RelatedCachePolicy` treats such a work as part of a franchise
+  (7 days), not as a 30 day standalone, because an adaptation can be announced.
+- **Chain.** Adaptations come from the first provider that has any; they do not stop the walk for the order.
+  Anime whose extension supplied the order (`extensionHasOrder`) do not ask the providers for the order, so they
+  get no adaptations row.
+
+### Hardened chain (Part B)
+
+- **Providers, in order:** AniList, Jikan (MyAnimeList, anime and manga, not novels), Kitsu (order and
+  adaptations, no recommendations), MangaUpdates (manga and novels only). `SyncAnimeRelatedTitles` and
+  `SyncMangaRelatedTitles` build the list from the per-provider switches; MangaUpdates is never in the anime list.
+- **Ids.** Tracker ids first (AniList 2, MyAnimeList 1, Kitsu 3, MangaUpdates 7, via
+  `RelatedProviderSetup.trackerIds`), otherwise a title search with the strict `TitleMatcher`; ids and "no match"
+  cached per entry and provider in `*_related_ids`.
+- **Per request.** Each provider has its own OkHttp client: a rate limiter (AniList 80/min, Jikan 3/s and 50/min,
+  Kitsu and MangaUpdates 30/min), 5 s connect and 10 s call timeout.
+- **Per entry.** `RelatedProviderChain` runs each provider under a 30 s timeout. A throw or a timeout is a
+  failure; "found nothing" is not.
+- **Circuit breaker.** `ProviderCircuitBreaker`: 3 failures in a row open a provider for 10 minutes; after the
+  cooldown one trial request decides (success closes it, a failure waits another cooldown). One instance in memory
+  for the whole app (`RelatedProviderSetup.breaker`), a restart forgets it. A skipped provider is neither a failure
+  nor a success.
+- **All failed or skipped.** The chain returns `null`: nothing is cached, the old cached answer keeps showing, and
+  the keyword search runs only if the recommendations are still empty. Last resort stays last.
+- **Settings.** Settings > Browse > "Related titles": a switch each for AniList, Jikan, Kitsu and MangaUpdates,
+  all on by default (`related_use_anilist`, `related_use_jikan`, `related_use_kitsu`, `related_use_mangaupdates`).
+- **Tests.** `RelatedProviderResilienceTest`: AniList throws and Jikan answers (keyword not called), all fail
+  (keyword once, nothing cached), old answer kept, hanging provider times out, empty provider does not stop the
+  chain only for a still empty section, tracker id preferred over search, breaker opens, closes after the cooldown
+  and skips in the chain, adaptation kinds and the adaptations-only work.
+- **Known limits.** Jikan relations have no covers or formats and call a light novel a manga (so Jikan skips
+  novels); MangaUpdates related entries have no cover or year and are classified by the ` (Novel)` suffix;
+  Kitsu has no recommendations. Jikan could not be checked live from the dev machine (IPv6 only).

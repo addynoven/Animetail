@@ -355,6 +355,7 @@ class MangaViewModel(
                 titles.copy(
                     chain = titles.chain.takeIf { showRelations }.orEmpty(),
                     sideStories = titles.sideStories.takeIf { showRelations }.orEmpty(),
+                    adaptations = titles.adaptations.takeIf { showRelations }.orEmpty(),
                     recommendations = titles.recommendations.takeIf { showRecommendations }.orEmpty(),
                 )
             }

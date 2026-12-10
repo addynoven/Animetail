@@ -132,3 +132,15 @@ tested on a device.
 | Settings | The Settings > Browse > "Related titles" group applies to anime, manga and novels. Unused `expand_related_animes` / `related_animes_in_overflow` preferences removed. |
 | Tests | `MangaRelatedTitlesTest` (fallback order, call budget, standalone, cache, time to live, NOVEL vs MANGA family). |
 | Not yet | A device check (a manga with sequels, a one shot, a Royal Road novel, a title AniList cannot match, upgrade over an install for migration 48). |
+
+**Adaptations and hardened chain (2026-12-10).** Built and unit tested, **not yet tested on a device**. Details:
+section 14 of the design doc and `docs/related-providers.md`.
+
+| | |
+|---|---|
+| Adaptations | A visible "Adaptations" row (anime and manga made from this work) on manga and novel entries, "Based on" (the manga or novel behind it) on anime entries, in the order section between the chain and the side-stories chip. A work with only adaptations shows the row without a chain. Tap = global search of the right media type. No migration (new `adaptation` section value). |
+| Providers | AniList, then Jikan (MyAnimeList), Kitsu, MangaUpdates (manga/novels), then the keyword search as the very last resort. Tracker ids used when linked (MAL, Kitsu, MangaUpdates, AniList), else a strict title search with cached ids. Comick (no usable API), Anime News Network and Anime-Planet dropped. |
+| Resilience | Per-provider rate limit and 10 s call timeout, 30 s per entry, circuit breaker (3 failures in a row = skipped for 10 minutes, in memory). All failed: the old cached answer stays. |
+| Settings | Settings > Browse > Related titles: a switch each for AniList, Jikan, Kitsu, MangaUpdates, all on. |
+| Not yet | A device check: a light novel with an anime, an anime with a manga source, AniList blocked (airplane mode for its host or the provider switch off) to see Jikan/Kitsu take over, upgrade over an install (no migration this time). |
+

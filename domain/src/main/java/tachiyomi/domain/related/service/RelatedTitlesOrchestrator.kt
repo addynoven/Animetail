@@ -12,7 +12,8 @@ import tachiyomi.domain.related.repository.RelatedTitlesStore
  *
  * Watch order, first that yields a chain:
  * 1. the extension's own relations;
- * 2. the providers (AniList, later Jikan, Kitsu...). Keyword search never contributes: it cannot give an order.
+ * 2. the providers (AniList, Jikan, Kitsu, MangaUpdates, in that order). Keyword search never contributes: it cannot
+ *    give an order. The adaptations come with the order, from the first provider that has any.
  *
  * Recommendations, first non-empty tier:
  * 1. the extension (typed "Recommendations" groups and the source website's suggestions);
@@ -26,6 +27,8 @@ import tachiyomi.domain.related.repository.RelatedTitlesStore
 class RelatedTitlesOrchestrator<L>(
     private val providers: List<RelatedProvider>,
     private val store: RelatedTitlesStore,
+    /** Shared by every orchestrator of the app so a provider that is down is skipped everywhere. */
+    private val breaker: ProviderCircuitBreaker? = null,
 ) {
 
     class Request<L>(
@@ -78,8 +81,8 @@ class RelatedTitlesOrchestrator<L>(
             return store.read(entryId)
         }
 
-        // Every provider failed: keep showing the old answer, the next open tries again.
-        val fetched = RelatedProviderChain(providers, store).fetch(request.query, request.now, want)
+        // Every provider failed or is skipped by the breaker: keep showing the old answer, the next open tries again.
+        val fetched = RelatedProviderChain(providers, store, breaker).fetch(request.query, request.now, want)
             ?: return store.read(entryId)
         store.replace(entryId, fetched, request.now, request.now + RelatedCachePolicy.ttlMillis(fetched))
         return fetched

@@ -5,7 +5,9 @@ import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.related.AnilistRelatedProvider
-import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.related.JikanRelatedProvider
+import eu.kanade.tachiyomi.data.related.KitsuRelatedProvider
+import eu.kanade.tachiyomi.data.related.MangaUpdatesRelatedProvider
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.manga.isLocalOrStub
@@ -27,7 +29,7 @@ import java.time.Instant
 /**
  * Fills the "Reading order" and "Recommendations" of a manga or a novel, tier by tier (see
  * [RelatedTitlesOrchestrator]): the extension first (manga extensions have no typed relations, only the
- * source website's own suggestions), then AniList, and the keyword search in the source only when nothing
+ * source website's own suggestions), then the providers (AniList, Jikan, Kitsu, MangaUpdates), and the keyword search in the source only when nothing
  * above gave recommendations. What AniList said is cached, the rest is cheap or re-run on demand.
  *
  * A novel is a manga entry whose source is an LNReader plugin; AniList keeps those apart (format NOVEL).
@@ -38,6 +40,9 @@ class SyncMangaRelatedTitles(
     private val getMangaTracks: GetMangaTracks,
     private val sourcePreferences: SourcePreferences,
     private val anilist: AnilistRelatedProvider,
+    private val jikan: JikanRelatedProvider,
+    private val kitsu: KitsuRelatedProvider,
+    private val mangaUpdates: MangaUpdatesRelatedProvider,
 ) {
 
     /**
@@ -46,9 +51,12 @@ class SyncMangaRelatedTitles(
      */
     class Outcome(val sourceSuggestions: List<Pair<String, List<Manga>>>)
 
-    /** The providers in the order they are asked. New providers (Jikan, Kitsu, MangaUpdates...) are added here. */
+    /** The providers in the order they are asked, the ones the user turned off left out. */
     private fun providers(): List<RelatedProvider> = buildList {
         if (sourcePreferences.relatedUseAnilist.get()) add(anilist)
+        if (sourcePreferences.relatedUseJikan.get()) add(jikan)
+        if (sourcePreferences.relatedUseKitsu.get()) add(kitsu)
+        if (sourcePreferences.relatedUseMangaUpdates.get()) add(mangaUpdates)
     }
 
     suspend fun await(manga: Manga, source: MangaSource, forceRefresh: Boolean = false): Outcome {
@@ -69,9 +77,10 @@ class SyncMangaRelatedTitles(
                 RelatedEntryType.MANGA
             },
             title = manga.title,
-            trackerIds = getMangaTracks.await(manga.id)
-                .filter { it.trackerId == TrackerManager.ANILIST && it.remoteId > 0 }
-                .associate { AnilistRelatedProvider.ID to it.remoteId.toString() },
+            trackerIds = RelatedProviderSetup.trackerIds(
+                getMangaTracks.await(manga.id).map { it.trackerId to it.remoteId },
+            ),
+            coverUrl = manga.thumbnailUrl,
         )
 
         val request = RelatedTitlesOrchestrator.Request<Manga>(
@@ -94,7 +103,7 @@ class SyncMangaRelatedTitles(
         )
 
         try {
-            RelatedTitlesOrchestrator<Manga>(providers(), repository).run(request)
+            RelatedTitlesOrchestrator<Manga>(providers(), repository, RelatedProviderSetup.breaker).run(request)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed to fetch related titles" }

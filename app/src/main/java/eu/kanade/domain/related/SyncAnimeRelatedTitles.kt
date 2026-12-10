@@ -9,7 +9,8 @@ import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.related.AnilistRelatedProvider
-import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.related.JikanRelatedProvider
+import eu.kanade.tachiyomi.data.related.KitsuRelatedProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import logcat.LogPriority
@@ -28,7 +29,7 @@ import java.time.Instant
 
 /**
  * Fills the "Watch order" and "Recommendations" of an anime, tier by tier (see
- * [RelatedTitlesOrchestrator]): the extension first, then AniList, and the keyword search in the source
+ * [RelatedTitlesOrchestrator]): the extension first, then the providers (AniList, Jikan, Kitsu), and the keyword search in the source
  * only when nothing above gave recommendations. What AniList said is cached, the rest is cheap or
  * re-run on demand.
  */
@@ -40,6 +41,8 @@ class SyncAnimeRelatedTitles(
     private val syncRelatedAnimeWithSource: SyncRelatedAnimeWithSource,
     private val sourcePreferences: SourcePreferences,
     private val anilist: AnilistRelatedProvider,
+    private val jikan: JikanRelatedProvider,
+    private val kitsu: KitsuRelatedProvider,
 ) {
 
     /**
@@ -48,9 +51,11 @@ class SyncAnimeRelatedTitles(
      */
     class Outcome(val sourceSuggestions: List<Pair<String, List<Anime>>>)
 
-    /** The providers in the order they are asked. New providers (Jikan, Kitsu, MangaUpdates...) are added here. */
+    /** The providers in the order they are asked, the ones the user turned off left out. MangaUpdates has no anime. */
     private fun providers(): List<RelatedProvider> = buildList {
         if (sourcePreferences.relatedUseAnilist.get()) add(anilist)
+        if (sourcePreferences.relatedUseJikan.get()) add(jikan)
+        if (sourcePreferences.relatedUseKitsu.get()) add(kitsu)
     }
 
     suspend fun await(anime: Anime, source: AnimeSource, forceRefresh: Boolean = false): Outcome {
@@ -77,9 +82,10 @@ class SyncAnimeRelatedTitles(
             entryId = anime.id,
             type = RelatedEntryType.ANIME,
             title = anime.title,
-            trackerIds = getAnimeTracks.await(anime.id)
-                .filter { it.trackerId == TrackerManager.ANILIST && it.remoteId > 0 }
-                .associate { AnilistRelatedProvider.ID to it.remoteId.toString() },
+            trackerIds = RelatedProviderSetup.trackerIds(
+                getAnimeTracks.await(anime.id).map { it.trackerId to it.remoteId },
+            ),
+            coverUrl = anime.thumbnailUrl,
         )
 
         val request = RelatedTitlesOrchestrator.Request<Anime>(
@@ -102,7 +108,7 @@ class SyncAnimeRelatedTitles(
         )
 
         try {
-            RelatedTitlesOrchestrator<Anime>(providers(), repository).run(request)
+            RelatedTitlesOrchestrator<Anime>(providers(), repository, RelatedProviderSetup.breaker).run(request)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed to fetch related titles" }

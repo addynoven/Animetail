@@ -43,8 +43,10 @@ class TrackerManager(
 ) {
 
     companion object {
+        const val MYANIMELIST = 1L
         const val ANILIST = 2L
         const val KITSU = 3L
+        const val MANGAUPDATES = 7L
         const val KAVITA = 8L
         const val MANGABAKA = 11L
         const val COMICK = 12L

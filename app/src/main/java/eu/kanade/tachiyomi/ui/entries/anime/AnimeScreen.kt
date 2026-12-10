@@ -78,6 +78,7 @@ import mihon.core.navigation.BrowseAnimeSourceRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.EpisodeOptionsDialogRoute
 import mihon.core.navigation.GlobalAnimeSearchRoute
+import mihon.core.navigation.GlobalMangaSearchRoute
 import mihon.core.navigation.HomeRoute
 import mihon.core.navigation.LocalAssistUrl
 import mihon.core.navigation.LocalNavigator
@@ -91,6 +92,7 @@ import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
+import tachiyomi.domain.related.model.RelatedKind
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -331,7 +333,14 @@ private fun AnimeDetailContent(
         onRelatedAnimeLongClicked = { relatedAnime ->
             navigator.push(GlobalAnimeSearchRoute(relatedAnime.title))
         },
-        onRelatedMediaClick = { media -> navigator.push(GlobalAnimeSearchRoute(media.title)) },
+        onRelatedMediaClick = { media ->
+            // A source (manga, novel) behind the anime is searched in the manga sources.
+            if (media.kind == RelatedKind.SOURCE && !media.isAnime) {
+                navigator.push(GlobalMangaSearchRoute(media.title))
+            } else {
+                navigator.push(GlobalAnimeSearchRoute(media.title))
+            }
+        },
         // KMK -->
         onRelatedAnimesScreenClick = showRelatedMangasScreen,
         onRefreshRelatedClick = { viewModel.loadRelatedTitles(forceRefresh = true) },

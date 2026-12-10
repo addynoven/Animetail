@@ -12,7 +12,11 @@ enum class RelatedKind {
     SIDE_STORY,
     SPIN_OFF,
     ALTERNATIVE,
+    /** An anime or manga made from this work (this work is the original). */
     ADAPTATION,
+
+    /** The work this one is based on (a manga or novel behind an anime). */
+    SOURCE,
     SUMMARY,
     OTHER,
     RECOMMENDATION,
@@ -32,7 +36,11 @@ data class RelatedMedia(
     val kind: RelatedKind,
     /** Other names of the title. Used for matching only, never stored. */
     val synonyms: List<String> = emptyList(),
-)
+) {
+    /** Whether this is an anime, judged by [format]. Decides which global search a tap opens. */
+    val isAnime: Boolean
+        get() = RelatedFamily.isAnimeFormat(format)
+}
 
 /**
  * What the providers know about one entry.
@@ -46,6 +54,11 @@ data class RelatedTitles(
     val sideStories: List<RelatedMedia> = emptyList(),
     val recommendations: List<RelatedMedia> = emptyList(),
     /**
+     * Cross-media works: the adaptations of the entry ([RelatedKind.ADAPTATION]) or what it is based on
+     * ([RelatedKind.SOURCE]). Always visible, part of the order section but not of the chain.
+     */
+    val adaptations: List<RelatedMedia> = emptyList(),
+    /**
      * Whether the provider says the title is finished (no more seasons are expected soon). `null` when the
      * provider did not say. Only used to decide how long the answer may be cached, never stored.
      */
@@ -55,8 +68,15 @@ data class RelatedTitles(
     val hasOrder: Boolean
         get() = chain.any { it.kind != RelatedKind.CURRENT } || sideStories.isNotEmpty()
 
+    /**
+     * The order section is shown for a chain or side stories, and also for adaptations alone: a light novel with
+     * only an anime adaptation has no prequel or sequel but still tells where it was adapted.
+     */
+    val showsOrderSection: Boolean
+        get() = hasOrder || adaptations.isNotEmpty()
+
     val isEmpty: Boolean
-        get() = !hasOrder && recommendations.isEmpty()
+        get() = !showsOrderSection && recommendations.isEmpty()
 
     companion object {
         val EMPTY = RelatedTitles()
@@ -84,6 +104,8 @@ data class RelatedQuery(
     val alternativeTitles: List<String> = emptyList(),
     /** Remote ids the user's trackers already hold, keyed by provider id. Exact, so preferred over searching. */
     val trackerIds: Map<String, String> = emptyMap(),
+    /** The entry's own cover, for the "you are here" card when the provider has none. */
+    val coverUrl: String? = null,
 ) {
     val allTitles: List<String>
         get() = (listOf(title) + alternativeTitles).filter { it.isNotBlank() }.distinct()

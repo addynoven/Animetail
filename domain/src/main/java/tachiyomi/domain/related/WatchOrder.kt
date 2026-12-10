@@ -22,13 +22,15 @@ object WatchOrder {
     data class Merged<L>(
         val chain: List<Item<L>>,
         val sideStories: List<Item.External>,
+        /** Adaptations and sources: always visible, a row of their own below the chain. */
+        val adaptations: List<Item.External> = emptyList(),
     ) {
         /**
          * A chain that only holds "you are here" says nothing about the order: a standalone title shows
-         * no Watch order at all.
+         * no Watch order at all, unless it has adaptations.
          */
         val hasOrder: Boolean
-            get() = sideStories.isNotEmpty() ||
+            get() = sideStories.isNotEmpty() || adaptations.isNotEmpty() ||
                 chain.any { it !is Item.External || it.media.kind != RelatedKind.CURRENT }
     }
 
@@ -61,7 +63,8 @@ object WatchOrder {
         val sideStories = titles.sideStories
             .filter { side -> local.none { TitleMatcher.isSameTitle(titleOf(it.first), side.title) } }
             .map { Item.External(it, position = null) }
-        return Merged(chain = kept + chain, sideStories = sideStories)
+        val adaptations = titles.adaptations.map { Item.External(it, position = null) }
+        return Merged(chain = kept + chain, sideStories = sideStories, adaptations = adaptations)
     }
 
     /**
