@@ -1,10 +1,12 @@
 # CLAUDE.md
 
+**Read `docs/RULES.md` first.** It holds the branch model and hard rules (never push to `master`; fork-only work is pushed straight to `custom`, no PR; PRs are only for upstream contributions branched from `origin/master`).
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
 
-"Neon Manga": a personal fork (`addynoven/Animetail`) of Animetail (`Animetailapp/Animetail`), which is itself an Aniyomi/Mihon derivative. It reads manga, watches anime, and (on branch `feat/novel-support`) reads novels. It also carries TachiyomiSY, Komikku and J2K features. Package `com.dark.animetailv2` (debug adds `.dev`; the `nightly` build type adds `.debug`).
+"Neon Manga": a personal fork (`addynoven/Animetail`) of Animetail (`Animetailapp/Animetail`), which is itself an Aniyomi/Mihon derivative. It reads manga, watches anime, and (merged into `custom`) reads novels. It also carries TachiyomiSY, Komikku and J2K features. Package `com.dark.animetailv2` (debug adds `.dev`; the `nightly` build type adds `.debug`).
 
 ## Commands
 
@@ -29,7 +31,7 @@ Mihon-style layering across modules (see `settings.gradle.kts`):
 
 Everything exists twice, **manga and anime** (e.g. `ui/browse/manga` vs `ui/browse/anime`, `MangaLibraryTab`, `Anime…`). A feature usually has to be implemented or checked on both sides.
 
-### Novel support (in progress, `feat/novel-support`)
+### Novel support (in `custom`, mostly done)
 
 Novels are not an extension-APK source. They use LNReader JS plugins.
 
@@ -42,5 +44,5 @@ Novels are not an extension-APK source. They use LNReader JS plugins.
 - Product philosophy (`todo.md`): the default experience stays lean (Mihon/SY-like). Komikku/J2K power-user features go behind opt-in toggles under **Settings → Power-user**, off by default.
 - `docs/feature-decisions.md` is the authoritative record of shipped features (T-xx IDs, source fork, commit, default). `docs/forks-feature-study.md` is the older gap scan and is partly superseded. Update `feature-decisions.md` and `todo.md` when shipping fork features.
 - When porting from SY/Komikku/J2K, check the upstream fork's source rather than its README. The studies found wrong claims that way.
-- Upstream sync is a weekly GitHub Action (`.github/workflows/sync-upstream.yml`). It fast-forwards `master` from `Animetailapp/Animetail`, so keep `master` mergeable. Fork work goes on feature branches.
+- Upstream sync is a weekly GitHub Action (`.github/workflows/sync-upstream.yml`). It fast-forwards `master` from `Animetailapp/Animetail` and merges it into `custom`. **Never commit to `master`.** Fork-only work is committed to `custom` and pushed with `git push fork custom` (solo project, no PR needed). Details: `docs/RULES.md`, `docs/fork-sync-and-pr-workflow.md`.
 - Commit messages use conventional commits with a scope, e.g. `feat(novel): ...`, `fix(browse): ...`.

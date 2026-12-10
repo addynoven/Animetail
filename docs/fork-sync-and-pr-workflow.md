@@ -1,5 +1,7 @@
 # Fork sync & PR workflow
 
+> Solo project update (2026-12-10): fork-only work no longer needs a PR. Commit to `custom` and `git push fork custom`. The PR steps below apply to upstream contributions only. See `docs/RULES.md`.
+
 How `addynoven/Animetail` (the fork) stays up to date with `Animetailapp/Animetail`
 (upstream), why we never push to `master`, and how to finish a feature branch.
 
