@@ -2,7 +2,6 @@ package eu.kanade.presentation.more.settings.screen
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -33,16 +32,14 @@ data object SettingsContentModeScreen : SearchableSettings {
         val context = LocalContext.current
         val navigator = LocalNavigator.current
         val modePreferences = remember { context.appGraph.modePreferences }
-        val visibility by remember { modePreferences.visibilityFlow() }
-            .collectAsState(initial = remember { modePreferences.visibility() })
         val mode by modePreferences.appMode.collectAsState()
 
-        // The last visible content type can't be switched off, otherwise the app would be empty
+        // The last visible content type can't be switched off, otherwise the app would be empty. Not done with
+        // `enabled`: in this settings system enabled = false hides the row, which made the last switch vanish.
         fun switch(kind: ContentKind, pref: tachiyomi.core.common.preference.Preference<Boolean>, title: String) =
             Preference.PreferenceItem.SwitchPreference(
                 preference = pref,
                 title = title,
-                enabled = visibility.canHide(kind),
                 onValueChanged = { checked -> checked || modePreferences.visibility().canHide(kind) },
             )
 
