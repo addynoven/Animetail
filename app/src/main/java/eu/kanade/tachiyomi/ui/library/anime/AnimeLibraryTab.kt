@@ -235,7 +235,7 @@ fun AnimeLibraryTab() {
             // view model picked for it
             else -> key(state.secretCategoriesShown) {
                 var watchModeTab by rememberSaveable { mutableIntStateOf(0) }
-                val watchTabs = listOf("On Demand", "Live")
+                val watchTabs = listOf("Videos", "Live")
                 val layoutDirection = LocalLayoutDirection.current
                 val bodyPadding = PaddingValues(
                     start = contentPadding.calculateStartPadding(layoutDirection),
