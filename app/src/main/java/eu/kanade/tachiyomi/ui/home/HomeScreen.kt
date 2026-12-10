@@ -128,6 +128,14 @@ sealed interface TopLevelRoute : NavKey {
 
     @Serializable
     data object AnimeLibrary : TopLevelRoute {
+        @Composable
+        override fun isEnabled(): Boolean {
+            val context = LocalContext.current
+            val visibility by remember { context.appGraph.modePreferences.visibilityFlow() }
+                .collectAsState(initial = remember { context.appGraph.modePreferences.visibility() })
+            return visibility.showWatchLibraryTab
+        }
+
         @OptIn(ExperimentalAnimationGraphicsApi::class)
         @Composable
         override fun options(isSelected: Boolean): TabOptions {
@@ -141,6 +149,14 @@ sealed interface TopLevelRoute : NavKey {
 
     @Serializable
     data object MangaLibrary : TopLevelRoute {
+        @Composable
+        override fun isEnabled(): Boolean {
+            val context = LocalContext.current
+            val visibility by remember { context.appGraph.modePreferences.visibilityFlow() }
+                .collectAsState(initial = remember { context.appGraph.modePreferences.visibility() })
+            return visibility.showReadLibraryTab
+        }
+
         @OptIn(ExperimentalAnimationGraphicsApi::class)
         @Composable
         override fun options(isSelected: Boolean): TabOptions {
@@ -244,15 +260,25 @@ fun HomeScreen() {
     val showHomeTab by uiPreferences.showHomeTab.collectAsState()
     val startScreenPref by uiPreferences.startScreen.collectAsState()
 
+    // Only the first value matters (the start tab is read once), later changes must not move the user
+    val startVisibility = remember { appGraph.modePreferences.visibility() }
     val effectiveStartTab = remember(showHomeTab, startScreenPref, navStyle) {
+        // The library tab of a content type the user hid can't be the start tab
+        fun usable(tab: TopLevelRoute): TopLevelRoute = when {
+            tab == TopLevelRoute.AnimeLibrary && !startVisibility.showWatchLibraryTab ->
+                if (startVisibility.showReadLibraryTab) TopLevelRoute.MangaLibrary else TopLevelRoute.Browse
+            tab == TopLevelRoute.MangaLibrary && !startVisibility.showReadLibraryTab ->
+                if (startVisibility.showWatchLibraryTab) TopLevelRoute.AnimeLibrary else TopLevelRoute.Browse
+            else -> tab
+        }
         val configuredTab = startScreenPref.tab
         val resolved = if (configuredTab == TopLevelRoute.Home && !showHomeTab) {
-            TopLevelRoute.AnimeLibrary
+            usable(TopLevelRoute.AnimeLibrary)
         } else {
-            configuredTab
+            usable(configuredTab)
         }
         if (resolved == navStyle.moreTab) {
-            if (showHomeTab) TopLevelRoute.Home else TopLevelRoute.AnimeLibrary
+            if (showHomeTab) TopLevelRoute.Home else usable(TopLevelRoute.AnimeLibrary)
         } else {
             resolved
         }

@@ -9,7 +9,9 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.service.TrackPreferences
+import eu.kanade.domain.ui.ModePreferences
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.ContentVisibility
 import eu.kanade.presentation.home.HomeItemData
 import eu.kanade.presentation.home.MediaType
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -57,6 +59,16 @@ enum class HomeMediaFilter {
     MANGA_ONLY,
 }
 
+/** The filter the user picked, narrowed to the content types they chose to show. Visibility only. */
+fun HomeMediaFilter.restrictedTo(visibility: ContentVisibility): HomeMediaFilter {
+    val read = visibility.manga || visibility.novels
+    return when {
+        !visibility.anime && read -> HomeMediaFilter.MANGA_ONLY
+        visibility.anime && !read -> HomeMediaFilter.VIDEO_ONLY
+        else -> this
+    }
+}
+
 enum class HeroSource {
     BOTH,
     LIBRARY_ONLY,
@@ -81,6 +93,7 @@ class HomeFeedScreenModel(
     private val sourcePreferences: SourcePreferences,
     private val trackerManager: TrackerManager,
     private val uiPreferences: UiPreferences,
+    private val modePreferences: ModePreferences,
     private val sourceManager: AnimeSourceManager,
     private val trackPreferences: TrackPreferences,
 ) : ViewModel() {
@@ -377,6 +390,7 @@ class HomeFeedScreenModel(
                     uiPreferences.homeHideCompleted.changes(),
                     uiPreferences.homeEnableTmdb.changes(),
                     uiPreferences.homeEnableAnilist.changes(),
+                    modePreferences.visibilityFlow(),
                 )
                     .catch { e -> android.util.Log.e("HomeFeedDebug", "Error observing uiPreferences", e) }
                     .collect {
@@ -539,6 +553,7 @@ class HomeFeedScreenModel(
 
             // Read preferences synchronously
             val filter = HomeMediaFilter.entries.getOrElse(uiPreferences.homeMediaFilter.get()) { HomeMediaFilter.ALL }
+                .restrictedTo(modePreferences.visibility())
             val heroSource = HeroSource.entries.getOrElse(uiPreferences.homeHeroSource.get()) { HeroSource.BOTH }
             val limit = uiPreferences.homeItemsPerSection.get()
             val hideCompleted = uiPreferences.homeHideCompleted.get()

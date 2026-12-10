@@ -12,6 +12,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,25 +73,28 @@ private fun mediaTab(
     onMedia: (BrowseMedia) -> Unit,
     byMedia: Map<BrowseMedia, TabContent>,
 ): TabContent {
-    val selected = byMedia[media] ?: byMedia.getValue(BrowseMedia.Read)
-    val shown = if (media in byMedia) media else BrowseMedia.Read
+    val shown = if (media in byMedia) media else byMedia.keys.first()
+    val selected = byMedia.getValue(shown)
     return selected.copy(
         titleRes = titleRes,
         badgeNumber = byMedia.values.sumOf { it.badgeNumber ?: 0 }.takeIf { it > 0 },
         content = { contentPadding, snackbarHostState ->
             Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    byMedia.keys.forEach { option ->
-                        FilterChip(
-                            selected = option == shown,
-                            onClick = { onMedia(option) },
-                            label = { Text(option.label()) },
-                        )
+                // A single remaining content type needs no switch
+                if (byMedia.size > 1) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        byMedia.keys.forEach { option ->
+                            FilterChip(
+                                selected = option == shown,
+                                onClick = { onMedia(option) },
+                                label = { Text(option.label()) },
+                            )
+                        }
                     }
                 }
                 Box(modifier = Modifier.weight(1f)) {
@@ -127,8 +131,25 @@ fun BrowseTab() {
     // KMK <--
 
     // One scheme for every catalogue: Sources | Extensions | Migrate, with a Watch / Read / Novels switch.
-    var media by rememberSaveable { mutableStateOf(BrowseMedia.Watch) }
-    val onMedia: (BrowseMedia) -> Unit = { media = it }
+    var chosenMedia by rememberSaveable { mutableStateOf(BrowseMedia.Watch) }
+    val onMedia: (BrowseMedia) -> Unit = { chosenMedia = it }
+
+    // Content types the user hid drop out of the switch (visibility only, nothing is removed)
+    val modePreferences = remember { context.appGraph.modePreferences }
+    val visibility by remember { modePreferences.visibilityFlow() }
+        .collectAsState(initial = remember { modePreferences.visibility() })
+    val allowedMedia = BrowseMedia.entries
+        .filter {
+            when (it) {
+                BrowseMedia.Watch -> visibility.browseWatch
+                BrowseMedia.Read -> visibility.browseRead
+                BrowseMedia.Novels -> visibility.browseNovels
+            }
+        }
+        // Only Live TV left on: nothing to filter, keep the full switch
+        .ifEmpty { BrowseMedia.entries }
+    fun <V> Map<BrowseMedia, V>.onlyAllowed(): Map<BrowseMedia, V> = filterKeys { it in allowedMedia }.ifEmpty { this }
+    val media = if (chosenMedia in allowedMedia) chosenMedia else allowedMedia.first()
 
     val animeSources = animeSourcesTab()
     val mangaSources = mangaSourcesTab(novelsOnly = false)
@@ -145,7 +166,7 @@ fun BrowseTab() {
             BrowseMedia.Watch to animeSources,
             BrowseMedia.Read to mangaSources,
             BrowseMedia.Novels to novelSources,
-        ),
+        ).onlyAllowed(),
     )
     val extensionsTab = mediaTab(
         titleRes = MR.strings.label_extensions,
@@ -155,7 +176,7 @@ fun BrowseTab() {
             BrowseMedia.Watch to animeExtensionsTabContent,
             BrowseMedia.Read to mangaExtensionsTabContent,
             BrowseMedia.Novels to novelPlugins,
-        ),
+        ).onlyAllowed(),
     )
     val migrateTab = mediaTab(
         titleRes = MR.strings.label_migration,
@@ -165,7 +186,7 @@ fun BrowseTab() {
         byMedia = mapOf(
             BrowseMedia.Watch to animeMigrate,
             BrowseMedia.Read to mangaMigrate,
-        ),
+        ).onlyAllowed(),
     )
     val feed = feedTab(
         // KMK -->
@@ -202,7 +223,7 @@ fun BrowseTab() {
     )
 
     ResultEffect<BrowseShowExtensionsEvent> { event ->
-        media = if (event.isAnime) BrowseMedia.Watch else BrowseMedia.Read
+        chosenMedia = if (event.isAnime) BrowseMedia.Watch else BrowseMedia.Read
         if (extensionsTabIndex >= 0) {
             scope.launch { state.scrollToPage(extensionsTabIndex) }
         }

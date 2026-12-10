@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -187,6 +188,12 @@ data object SettingsMainScreen : NavKey {
     )
 
     private val items = listOf(
+        Item(
+            titleRes = TLMR.strings.pref_category_content_and_mode,
+            subtitleRes = TLMR.strings.pref_content_and_mode_summary,
+            icon = Icons.Outlined.Tune,
+            screen = SettingsContentModeScreen,
+        ),
         Item(
             titleRes = MR.strings.pref_category_appearance,
             subtitleRes = MR.strings.pref_appearance_summary,

@@ -18,6 +18,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -53,6 +54,7 @@ import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.ui.home.ShowBottomNavEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.library.requestSecretCategoryUnlock
+import eu.kanade.domain.ui.model.WatchSubTab
 import eu.kanade.tachiyomi.ui.live.LiveTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.toast
@@ -218,10 +220,18 @@ fun AnimeLibraryTab() {
         // The Videos | Live switch is always shown, so Live stays reachable while the library is
         // loading or empty (before, an empty library hid it).
         var watchModeTab by rememberSaveable { mutableIntStateOf(0) }
-        val watchTabs = listOf(
-            stringResource(TLMR.strings.library_tab_videos),
-            stringResource(TLMR.strings.library_tab_live),
-        )
+        val modePreferences = remember { context.appGraph.modePreferences }
+        val visibility by remember { modePreferences.visibilityFlow() }
+            .collectAsState(initial = remember { modePreferences.visibility() })
+        // Hidden content types drop out of the switch; the Videos list is the fallback so the tab is never empty
+        val subTabs = visibility.watchSubTabs.ifEmpty { listOf(WatchSubTab.VIDEOS) }
+        val currentSubTab = subTabs.getOrElse(watchModeTab) { subTabs.first() }
+        val watchTabs = subTabs.map {
+            when (it) {
+                WatchSubTab.VIDEOS -> stringResource(TLMR.strings.library_tab_videos)
+                WatchSubTab.LIVE -> stringResource(TLMR.strings.library_tab_live)
+            }
+        }
         val layoutDirection = LocalLayoutDirection.current
         val bodyPadding = PaddingValues(
             start = contentPadding.calculateStartPadding(layoutDirection),
@@ -234,17 +244,19 @@ fun AnimeLibraryTab() {
                 .fillMaxSize()
                 .padding(top = contentPadding.calculateTopPadding()),
         ) {
-            SecondaryTabRow(selectedTabIndex = watchModeTab) {
-                watchTabs.forEachIndexed { index, label ->
-                    Tab(
-                        selected = watchModeTab == index,
-                        onClick = { watchModeTab = index },
-                        text = { Text(label) },
-                    )
+            if (watchTabs.size > 1) {
+                SecondaryTabRow(selectedTabIndex = subTabs.indexOf(currentSubTab)) {
+                    watchTabs.forEachIndexed { index, label ->
+                        Tab(
+                            selected = currentSubTab == subTabs[index],
+                            onClick = { watchModeTab = index },
+                            text = { Text(label) },
+                        )
+                    }
                 }
             }
 
-            if (watchModeTab == 0) {
+            if (currentSubTab == WatchSubTab.VIDEOS) {
                 when {
                     state.isLoading -> LoadingScreen(Modifier.padding(bodyPadding))
 

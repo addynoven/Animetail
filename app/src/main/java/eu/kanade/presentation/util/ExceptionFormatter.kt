@@ -2,8 +2,10 @@ package eu.kanade.presentation.util
 
 import android.content.Context
 import aniyomi.core.common.torrent.DisabledTorrServerException
+import eu.kanade.domain.ui.model.AppMode
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.util.system.isOnline
+import mihon.app.di.appGraph
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.items.chapter.model.NoChaptersException
 import tachiyomi.domain.items.episode.model.NoEpisodesException
@@ -16,6 +18,11 @@ import java.net.UnknownHostException
 context(context: Context)
 val Throwable.formattedMessage: String
     get() {
+        // Simple mode shows a short plain sentence and never the raw exception text
+        if (context.appGraph.modePreferences.appMode.get() == AppMode.SIMPLE) {
+            return context.stringResource(toPlainErrorKind(context.isOnline()).message)
+        }
+
         when (this) {
             is DisabledTorrServerException -> return context.stringResource(AYMR.strings.torrserver_disabled)
 

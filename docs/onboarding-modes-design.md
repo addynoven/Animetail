@@ -19,6 +19,31 @@ Each phase ships on its own, leaves Advanced users unchanged, and is batched int
 
 Order matters: 1-5 are safe without any default-source work. If §10's legal risks make phase 6 unacceptable, phases 1-5 and 8 still deliver "less complex" without us choosing sources for anyone.
 
+### 0.1 Build status (2026-12-10)
+
+Phases 1 to 5 are built on `custom`. Phases 6, 7 and 8 are on hold by the owner and **not built**. It compiles (`:app:compileDebugKotlin` and `:app:compileDebugUnitTestKotlin` through `scripts/safe-build.sh`, one build). The unit tests were compiled, **not run**, and nothing was tested on a device or emulator.
+
+What exists:
+
+- **Prefs (phase 1):** `ModePreferences` (`eu.kanade.domain.ui`): `app_mode` (default ADVANCED) and `show_content_manga|novels|anime|live` (all default true). Plain backed-up prefs, so a missing key (old install, old backup) gives today's app. Exposed as `appGraph.modePreferences`.
+- **Logic (phases 1 and 2), pure and unit-tested:** `ContentVisibility` (sub-tab lists, tab visibility, "last type can't be hidden"), `AppMode`, `onboardingPlan(mode)`. Tests: `ContentVisibilityTest`, `HomeFilterRestrictionTest`, `PlainErrorTest`.
+- **Visibility plumbing (phase 2):** Watch library tab shown while Anime or Live is on, Read library tab while Manga or Novels is on (`TopLevelRoute.isEnabled`), start tab falls back when its tab is hidden; Videos/Live and All/Manga/Novels switches drop hidden entries and disappear when one is left; Browse's Watch/Read/Novels chips follow the same; the Home feed filter is narrowed (`HomeMediaFilter.restrictedTo`). All reactive, no data touched.
+- **Wizard (phase 3):** `ModeStep` (two Material 3 cards plus a "Restore from a backup" link), `ContentTypesStep` (four selectable cards, Live off, at least one needed), `SelectableCard`, and a dynamic step list in `OnboardingScreen`. The wrapper writes the prefs on Finish: mode always, content types only for Simple.
+- **Settings (phase 4):** Settings → "Content and mode" (`SettingsContentModeScreen`): mode list, four switches (the last one on is disabled), "Run the setup again". Also in settings search.
+- **Plain errors (phase 5):** `PlainErrorKind` + `Throwable.toPlainErrorKind(isOnline)`. `formattedMessage` (6 call sites: browse lists, entry screens, and others) returns one plain sentence in Simple mode; the novel reader does the same. Advanced is unchanged.
+
+Changes from the design above:
+
+1. **Simple does not hide the extension, repo, source or migrate screens yet.** With phase 6 held, hiding them would leave a Simple user no way to get a source. Simple mode currently changes only what the wizard and content types change. The "Simple shell" (bottom bar, search-first home, hidden Advanced screens) is phase 8.
+2. **Simple wizard steps are Mode, Content types, Theme, Permission.** The design said to skip Permission too; it stays until default sources install by themselves, because installing one by hand still needs the install permission. Storage is skipped and the default folder is created on Finish (`ensureDefaultStorageFolder`). Guides is skipped; restore is the link on step 1.
+3. **Advanced path = existing four steps behind the new first question** (not literally "no new step").
+4. **Re-running the wizard** (Settings, or Advanced → Onboarding guide) starts from the current mode and flags. Choosing Advanced there changes only the mode, never the content flags, so nothing is reset.
+5. **Plain errors have no collapsed "Details" action** in this batch; the raw error is still logged. Plain text is one sentence per kind (offline, timeout, busy, not found, source missing, generic). The player's own mpv error text and the "Retry" wiring on every screen are untouched.
+6. **No Simple-only hiding of Updates/History tabs**, and **no change to library auto-update for hidden types** (open question in §10 stays open: hidden content keeps updating).
+7. Content types hidden in Live-only configurations: if only Live is on, Browse keeps its full chip row (nothing to filter) and the Watch tab shows only Live.
+
+Not verified: any on-device behaviour (wizard flow, tab switching, restore, theme of the new cards, TalkBack roles). The owner's checklist in §13 still applies, minus the source-dependent items.
+
 ## 1. Findings that contradict or complicate the owner's assumptions
 
 1. **The anime defaults are third-party repos with a DMCA history, and one fallback is weak.** `yuzono/aniyomi-extensions` (the *source* repo of the Yūzōnō index that carries Anikoto and Re:ANIME) is blocked by GitHub for a Crunchyroll DMCA notice (blocked 2026-02-05; the API returns HTTP 451). The *index* repo `yuzono/anime-repo` is still live and updated today, and the APKs still download (HTTP 200), but nobody can audit or rebuild them from source. Gogoanime exists only in SalmanBappi's repo (a one-person repo), version 16.10, pointing at `gogoanime.or.at`, an unofficial clone. The original Aniyomi Gogoanime/Anitaku source was removed on 2025-08-04 ("RIP Big 3: FMovies, DramaCool, GogoAnime/Anitaku"). Treat Gogoanime as unverified-working.

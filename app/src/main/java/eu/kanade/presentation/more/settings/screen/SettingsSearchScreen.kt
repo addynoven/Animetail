@@ -326,6 +326,7 @@ private val playerSettingScreens: List<SearchableSettings> = listOf(
 )
 
 private val settingScreens: List<SearchableSettings> = listOf(
+    SettingsContentModeScreen,
     SettingsAppearanceScreen,
     SettingsLibraryScreen,
     SettingsReaderScreen,

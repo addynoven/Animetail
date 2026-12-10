@@ -105,9 +105,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import eu.kanade.domain.ui.model.AppMode
+import eu.kanade.presentation.util.toPlainErrorKind
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.novel.NovelSource
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
+import eu.kanade.tachiyomi.util.system.isOnline
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -115,6 +118,7 @@ import kotlinx.coroutines.launch
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
 import org.jsoup.Jsoup
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.history.manga.model.MangaHistoryUpdate
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.model.ChapterUpdate
@@ -482,7 +486,13 @@ class NovelReaderActivity : BaseActivity() {
                     speakParagraph(0)
                 }
             }.onFailure { err ->
-                errorMessage = err.message ?: "Failed to load chapter"
+                errorMessage = if (graph.modePreferences.appMode.get() == AppMode.SIMPLE) {
+                    this@NovelReaderActivity.stringResource(
+                        err.toPlainErrorKind(this@NovelReaderActivity.isOnline()).message,
+                    )
+                } else {
+                    err.message ?: "Failed to load chapter"
+                }
                 isLoading = false
             }
         }

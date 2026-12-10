@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import eu.kanade.domain.ui.model.AppMode
 import eu.kanade.presentation.more.onboarding.OnboardingScreen
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
@@ -24,6 +25,9 @@ fun OnboardingScreen() {
     val basePreferences = remember { context.appGraph.basePreferences }
     val shownOnboardingFlow by basePreferences.shownOnboardingFlow.collectAsState()
 
+    val modePreferences = remember { context.appGraph.modePreferences }
+
+    // Restoring (or leaving the wizard any other way) keeps the defaults: Advanced, everything visible
     val finishOnboarding: () -> Unit = {
         basePreferences.shownOnboardingFlow.set(true)
         navigator.pop()
@@ -39,7 +43,12 @@ fun OnboardingScreen() {
     )
 
     OnboardingScreen(
-        onComplete = finishOnboarding,
+        onComplete = { mode, visibility ->
+            modePreferences.appMode.set(mode)
+            // Advanced keeps whatever content types are shown, only Simple asks which to show
+            if (mode == AppMode.SIMPLE) modePreferences.setVisibility(visibility)
+            finishOnboarding()
+        },
         onRestoreBackup = {
             finishOnboarding()
             SearchableSettings.highlightKey = restoreSettingKey
