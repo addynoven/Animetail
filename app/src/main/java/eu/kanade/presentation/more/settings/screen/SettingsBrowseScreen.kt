@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.ExtensionStoresRoute
+import mihon.core.navigation.LiveSourcesRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.NovelStoresRoute
 import mihon.domain.extension.model.ContentWarning
@@ -43,6 +44,7 @@ data object SettingsBrowseScreen : SearchableSettings {
         val mangaReposCount by getMangaExtensionStoreCountAsFlow.subscribe().collectAsState(0)
         val animeReposCount by getAnimeExtensionStoreCountAsFlow.subscribe().collectAsState(0)
         val novelStores by remember { context.appGraph.lnReaderPluginStore.storesFlow }.collectAsState()
+        val liveSources by remember { context.appGraph.liveSourceStore }.sources.collectAsState()
 
         // SY -->
         val scope = rememberCoroutineScope()
@@ -158,6 +160,17 @@ data object SettingsBrowseScreen : SearchableSettings {
                         ),
                         onClick = {
                             navigator.push(NovelStoresRoute)
+                        },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(TLMR.strings.label_live_playlists),
+                        subtitle = pluralStringResource(
+                            TLMR.plurals.live_playlists_count,
+                            liveSources.size,
+                            liveSources.size,
+                        ),
+                        onClick = {
+                            navigator.push(LiveSourcesRoute)
                         },
                     ),
                 ),

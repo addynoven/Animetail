@@ -234,7 +234,11 @@ fun MangaLibraryTab() {
             // view model picked for it
             else -> key(state.secretCategoriesShown) {
                 var readModeTab by rememberSaveable { mutableIntStateOf(0) }
-                val readTabs = listOf("All", "Manga", "Novels")
+                val readTabs = listOf(
+                    stringResource(TLMR.strings.library_tab_all),
+                    stringResource(TLMR.strings.library_tab_manga),
+                    stringResource(TLMR.strings.label_novels),
+                )
                 val layoutDirection = LocalLayoutDirection.current
                 val bodyPadding = PaddingValues(
                     start = contentPadding.calculateStartPadding(layoutDirection),

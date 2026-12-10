@@ -486,6 +486,19 @@
     <string name="live_streams_count">%1$d streams</string>
     <string name="live_sources_hint">Playlists are only links. This app ships no streams, you choose what to add.</string>
     <string name="live_refresh_failed">Could not load: %1$s</string>
+    <string name="label_novels">Novels</string>
+    <string name="library_tab_videos">Videos</string>
+    <string name="library_tab_live">Live</string>
+    <string name="library_tab_all">All</string>
+    <string name="library_tab_manga">Manga</string>
+    <string name="label_live_playlists">Live TV playlists</string>
+    <plurals name="live_playlists_count">
+        <item quantity="one">%d playlist</item>
+        <item quantity="other">%d playlists</item>
+    </plurals>
+    <string name="live_more">More</string>
+    <string name="live_no_recent">Nothing watched yet</string>
+    <string name="live_no_favorites">No favorite channels yet. Tap the heart on a channel.</string>
 
     <string name="network_stream">Network stream</string>
     <string name="network_stream_summary">Play a direct link inside the built-in player</string>

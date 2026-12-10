@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.live
 import android.content.ClipData
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,13 +15,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -63,7 +64,8 @@ import tachiyomi.i18n.tail.TLMR
 import tachiyomi.presentation.core.i18n.stringResource
 import java.util.Locale
 
-private const val MAX_RECENT_SHOWN = 5
+/** The three library-like views of the Live tab. */
+private enum class LiveView { All, Favorites, Recent }
 
 /** The Live sub-tab: searchable, filterable channel list from the enabled playlists. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -87,21 +89,26 @@ fun LiveTab(
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<String?>(null) }
     var country by rememberSaveable { mutableStateOf<String?>(null) }
-    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var view by rememberSaveable { mutableStateOf(LiveView.All) }
 
     // Reload whenever the set of enabled sources changes (also covers the first open).
     val enabledKey = sources.filter { it.enabled }.joinToString { it.id + it.url }
     LaunchedEffect(enabledKey) { repository.load() }
 
     val favoriteKeys = remember(favorites) { favorites.map { it.key }.toSet() }
-    val filtered by produceState(emptyList<LiveChannelGroup>(), catalog, query, category, country, favoritesOnly, favorites) {
+    val filtered by produceState(
+        emptyList<LiveChannelGroup>(),
+        catalog, query, category, country, view, favorites, recents,
+    ) {
         value = withContext(Dispatchers.Default) {
             val q = query.trim().lowercase()
             val byKey = catalog.groups.associateBy { it.key }
-            val base = if (favoritesOnly) {
-                favorites.map { fav -> byKey[fav.key] ?: LiveChannelGroup(fav.toChannel(), emptyList()) }
-            } else {
-                catalog.groups
+            val base = when (view) {
+                LiveView.Favorites ->
+                    favorites.map { fav -> byKey[fav.key] ?: LiveChannelGroup(fav.toChannel(), emptyList()) }
+                LiveView.Recent ->
+                    recents.map { fav -> byKey[fav.key] ?: LiveChannelGroup(fav.toChannel(), emptyList()) }
+                LiveView.All -> catalog.groups
             }
             base.filter { g ->
                 val c = g.channel
@@ -112,17 +119,16 @@ fun LiveTab(
         }
     }
 
-    val showSections = query.isBlank() && category == null && country == null && !favoritesOnly
-
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(contentPadding),
     ) {
+        var moreMenu by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 4.dp, top = 8.dp),
+                .padding(start = 16.dp, end = 4.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
@@ -133,24 +139,59 @@ fun LiveTab(
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { scope.launch { repository.load(forceRefresh = true) } }) {
-                Icon(Icons.Default.Refresh, contentDescription = stringResource(TLMR.strings.live_refresh))
-            }
-            IconButton(onClick = onOpenSources) {
-                Icon(Icons.Default.Settings, contentDescription = stringResource(TLMR.strings.live_manage_sources))
+            Box {
+                IconButton(onClick = { moreMenu = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(TLMR.strings.live_more))
+                }
+                DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(TLMR.strings.live_refresh)) },
+                        onClick = {
+                            moreMenu = false
+                            scope.launch { repository.load(forceRefresh = true) }
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(TLMR.strings.label_live_playlists)) },
+                        onClick = {
+                            moreMenu = false
+                            onOpenSources()
+                        },
+                    )
+                    if (view == LiveView.Recent && recents.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(TLMR.strings.live_clear_recent)) },
+                            onClick = {
+                                moreMenu = false
+                                store.clearRecents()
+                            },
+                        )
+                    }
+                }
             }
         }
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChip(
-                selected = favoritesOnly,
-                onClick = { favoritesOnly = !favoritesOnly },
+                selected = view == LiveView.All,
+                onClick = { view = LiveView.All },
+                label = { Text(stringResource(TLMR.strings.live_all)) },
+            )
+            FilterChip(
+                selected = view == LiveView.Favorites,
+                onClick = { view = LiveView.Favorites },
                 label = { Text(stringResource(TLMR.strings.live_favorites)) },
+            )
+            FilterChip(
+                selected = view == LiveView.Recent,
+                onClick = { view = LiveView.Recent },
+                label = { Text(stringResource(TLMR.strings.live_recent)) },
             )
             FilterMenuChip(
                 label = category ?: stringResource(TLMR.strings.live_category),
@@ -170,51 +211,22 @@ fun LiveTab(
 
         Box(modifier = Modifier.fillMaxSize()) {
             when {
-                sources.none { it.enabled } -> EmptyState(
+                sources.none { it.enabled } && view == LiveView.All -> EmptyState(
                     text = stringResource(TLMR.strings.live_no_sources),
-                    action = stringResource(TLMR.strings.live_manage_sources),
+                    action = stringResource(TLMR.strings.label_live_playlists),
                     onAction = onOpenSources,
                 )
-                loading && catalog.groups.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                filtered.isEmpty() && !loading -> EmptyState(
-                    text = stringResource(TLMR.strings.live_no_results),
-                    action = stringResource(TLMR.strings.live_manage_sources),
-                    onAction = onOpenSources,
-                )
+                loading && catalog.groups.isEmpty() && view == LiveView.All -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                filtered.isEmpty() && !loading -> when (view) {
+                    LiveView.Favorites -> EmptyHint(stringResource(TLMR.strings.live_no_favorites))
+                    LiveView.Recent -> EmptyHint(stringResource(TLMR.strings.live_no_recent))
+                    LiveView.All -> EmptyState(
+                        text = stringResource(TLMR.strings.live_no_results),
+                        action = stringResource(TLMR.strings.label_live_playlists),
+                        onAction = onOpenSources,
+                    )
+                }
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    if (showSections && recents.isNotEmpty()) {
-                        item(key = "h-recent") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    stringResource(TLMR.strings.live_recent),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                TextButton(onClick = { store.clearRecents() }) {
-                                    Text(stringResource(TLMR.strings.live_clear_recent))
-                                }
-                            }
-                        }
-                        items(recents.take(MAX_RECENT_SHOWN), key = { "r-" + it.key }) { fav ->
-                            val group = catalog.groups.firstOrNull { it.key == fav.key }
-                                ?: LiveChannelGroup(fav.toChannel(), emptyList())
-                            ChannelRow(group, favoriteKeys.contains(group.key), store::toggleFavorite) {
-                                play(context, group.channel, store::addRecent)
-                            }
-                        }
-                        item(key = "h-all") {
-                            Text(
-                                stringResource(TLMR.strings.live_all_channels),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-                            )
-                        }
-                    }
                     items(filtered, key = { it.key }) { group ->
                         ChannelRow(group, favoriteKeys.contains(group.key), store::toggleFavorite) { ch ->
                             play(context, ch, store::addRecent)
@@ -266,13 +278,13 @@ private fun ChannelRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = { onPlay(channel) }, onLongClick = { menu = true })
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(40.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .padding(2.dp),
                 contentAlignment = Alignment.Center,
@@ -306,12 +318,13 @@ private fun ChannelRow(
                     )
                 }
             }
-            IconButton(onClick = { onToggleFavorite(channel) }) {
+            IconButton(onClick = { onToggleFavorite(channel) }, modifier = Modifier.size(40.dp)) {
                 Icon(
                     if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = stringResource(
                         if (isFavorite) TLMR.strings.live_remove_favorite else TLMR.strings.live_add_favorite,
                     ),
+                    modifier = Modifier.size(20.dp),
                     tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -373,6 +386,13 @@ private fun FilterMenuChip(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyHint(text: String) {
+    Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -1,6 +1,25 @@
 package eu.kanade.tachiyomi.ui.browse
 
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.components.TabContent
+import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.tail.TLMR
+import tachiyomi.presentation.core.i18n.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +54,53 @@ import tachiyomi.i18n.MR
 
 data class BrowseShowExtensionsEvent(val isAnime: Boolean)
 
+/** What kind of content the Sources / Extensions / Migrate tabs of Browse are showing. */
+enum class BrowseMedia(val label: @Composable () -> String) {
+    Watch({ stringResource(AYMR.strings.label_anime) }),
+    Read({ stringResource(AYMR.strings.label_manga) }),
+    Novels({ stringResource(TLMR.strings.label_novels) }),
+}
+
+/**
+ * Wraps the per-media tabs into one Mihon-style tab: a chip row picks the media, the rest is the
+ * existing tab untouched (its actions, search and badge follow the selection).
+ */
+@Composable
+private fun mediaTab(
+    titleRes: StringResource,
+    media: BrowseMedia,
+    onMedia: (BrowseMedia) -> Unit,
+    byMedia: Map<BrowseMedia, TabContent>,
+): TabContent {
+    val selected = byMedia[media] ?: byMedia.getValue(BrowseMedia.Read)
+    val shown = if (media in byMedia) media else BrowseMedia.Read
+    return selected.copy(
+        titleRes = titleRes,
+        badgeNumber = byMedia.values.sumOf { it.badgeNumber ?: 0 }.takeIf { it > 0 },
+        content = { contentPadding, snackbarHostState ->
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    byMedia.keys.forEach { option ->
+                        FilterChip(
+                            selected = option == shown,
+                            onClick = { onMedia(option) },
+                            label = { Text(option.label()) },
+                        )
+                    }
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    selected.content(contentPadding, snackbarHostState)
+                }
+            }
+        },
+    )
+}
+
 @Composable
 fun BrowseTab() {
     val navigator = LocalNavigator.current
@@ -60,61 +126,62 @@ fun BrowseTab() {
     val feedScreenModel = metroViewModel<FeedScreenModel>()
     // KMK <--
 
+    // One scheme for every catalogue: Sources | Extensions | Migrate, with a Watch / Read / Novels switch.
+    var media by rememberSaveable { mutableStateOf(BrowseMedia.Watch) }
+    val onMedia: (BrowseMedia) -> Unit = { media = it }
+
+    val animeSources = animeSourcesTab()
+    val mangaSources = mangaSourcesTab(novelsOnly = false)
+    val novelSources = mangaSourcesTab(novelsOnly = true)
+    val novelPlugins = novelPluginsTab()
+    val animeMigrate = migrateAnimeSourceTab()
+    val mangaMigrate = migrateMangaSourceTab()
+
+    val sourcesTab = mediaTab(
+        titleRes = MR.strings.label_sources,
+        media = media,
+        onMedia = onMedia,
+        byMedia = mapOf(
+            BrowseMedia.Watch to animeSources,
+            BrowseMedia.Read to mangaSources,
+            BrowseMedia.Novels to novelSources,
+        ),
+    )
+    val extensionsTab = mediaTab(
+        titleRes = MR.strings.label_extensions,
+        media = media,
+        onMedia = onMedia,
+        byMedia = mapOf(
+            BrowseMedia.Watch to animeExtensionsTabContent,
+            BrowseMedia.Read to mangaExtensionsTabContent,
+            BrowseMedia.Novels to novelPlugins,
+        ),
+    )
+    val migrateTab = mediaTab(
+        titleRes = MR.strings.label_migration,
+        media = media,
+        onMedia = onMedia,
+        // Novels live in the manga database, so they are migrated from the Read list.
+        byMedia = mapOf(
+            BrowseMedia.Watch to animeMigrate,
+            BrowseMedia.Read to mangaMigrate,
+        ),
+    )
+    val feed = feedTab(
+        // KMK -->
+        feedScreenModel,
+        // KMK <--
+    )
+
     val tabs = when {
-        hideFeedTab ->
-            listOf(
-                animeSourcesTab(),
-                mangaSourcesTab(novelsOnly = false),
-                mangaSourcesTab(novelsOnly = true),
-                animeExtensionsTabContent,
-                mangaExtensionsTabContent,
-                novelPluginsTab(),
-                migrateAnimeSourceTab(),
-                migrateMangaSourceTab(),
-            )
-
-        feedTabInFront ->
-            listOf(
-                feedTab(
-                    // KMK -->
-                    feedScreenModel,
-                    // KMK <--
-                ),
-                animeSourcesTab(),
-                mangaSourcesTab(novelsOnly = false),
-                mangaSourcesTab(novelsOnly = true),
-                animeExtensionsTabContent,
-                mangaExtensionsTabContent,
-                novelPluginsTab(),
-                migrateAnimeSourceTab(),
-                migrateMangaSourceTab(),
-            )
-
-        else ->
-            listOf(
-                animeSourcesTab(),
-                mangaSourcesTab(novelsOnly = false),
-                mangaSourcesTab(novelsOnly = true),
-                feedTab(
-                    // KMK -->
-                    feedScreenModel,
-                    // KMK <--
-                ),
-                animeExtensionsTabContent,
-                mangaExtensionsTabContent,
-                novelPluginsTab(),
-                migrateAnimeSourceTab(),
-                migrateMangaSourceTab(),
-            )
-        // SY <--
+        hideFeedTab -> listOf(sourcesTab, extensionsTab, migrateTab)
+        feedTabInFront -> listOf(feed, sourcesTab, extensionsTab, migrateTab)
+        else -> listOf(sourcesTab, feed, extensionsTab, migrateTab)
     }
 
-    val animeExtensionsTabIndex = remember(tabs, animeExtensionsTabContent) {
-        tabs.indexOf(animeExtensionsTabContent)
-    }
-    val mangaExtensionsTabIndex = remember(tabs, mangaExtensionsTabContent) {
-        tabs.indexOf(mangaExtensionsTabContent)
-    }
+    val extensionsTabIndex = tabs.indexOf(extensionsTab)
+    val animeExtensionsTabIndex = if (media == BrowseMedia.Watch) extensionsTabIndex else -1
+    val mangaExtensionsTabIndex = if (media == BrowseMedia.Read) extensionsTabIndex else -1
 
     val state = rememberPagerState { tabs.size }
 
@@ -131,13 +198,13 @@ fun BrowseTab() {
         // KMK -->
         feedScreenModel = feedScreenModel,
         // KMK <--
-        scrollable = true,
+        scrollable = false,
     )
 
     ResultEffect<BrowseShowExtensionsEvent> { event ->
-        val tabIndex = if (event.isAnime) animeExtensionsTabIndex else mangaExtensionsTabIndex
-        if (tabIndex >= 0) {
-            scope.launch { state.scrollToPage(tabIndex) }
+        media = if (event.isAnime) BrowseMedia.Watch else BrowseMedia.Read
+        if (extensionsTabIndex >= 0) {
+            scope.launch { state.scrollToPage(extensionsTabIndex) }
         }
     }
 
