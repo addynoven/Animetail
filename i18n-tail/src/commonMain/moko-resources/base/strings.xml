@@ -492,10 +492,6 @@
     <string name="library_tab_all">All</string>
     <string name="library_tab_manga">Manga</string>
     <string name="label_live_playlists">Live TV playlists</string>
-    <plurals name="live_playlists_count">
-        <item quantity="one">%d playlist</item>
-        <item quantity="other">%d playlists</item>
-    </plurals>
     <string name="live_more">More</string>
     <string name="live_no_recent">Nothing watched yet</string>
     <string name="live_no_favorites">No favorite channels yet. Tap the heart on a channel.</string>

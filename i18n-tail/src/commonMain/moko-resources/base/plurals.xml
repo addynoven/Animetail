@@ -17,6 +17,10 @@
         <item quantity="one">%1$d episode downloads at a time</item>
         <item quantity="other">Up to %1$d episodes download at the same time, each from a different source. Episodes of the same source download one at a time</item>
     </plurals>
+    <plurals name="live_playlists_count">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
     <plurals name="novel_stores_count">
         <item quantity="one">%1$d plugin store</item>
         <item quantity="other">%1$d plugin stores</item>
