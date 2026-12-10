@@ -268,8 +268,26 @@ class DefaultSourcesManager(
         if (entry.kind == ManagedEntry.KIND_NOVEL) entry.pkg in novelIds else entry.pkg in ext
 
     private suspend fun refreshStores(missing: List<ManagedEntry>) {
-        if (missing.any { it.kind == ManagedEntry.KIND_MANGA }) runCatching { mangaExtensions.checkForUpdates() }
-        if (missing.any { it.kind == ManagedEntry.KIND_ANIME }) runCatching { animeExtensions.checkForUpdates() }
+        // findAvailableExtensions() is the call the Extensions screen makes (the one that is known to list everything);
+        // checkForUpdates() runs after it as a second try. Then wait a little for the listing to contain what we need.
+        if (missing.any { it.kind == ManagedEntry.KIND_MANGA }) {
+            runCatching { mangaExtensions.findAvailableExtensions() }
+            runCatching { mangaExtensions.checkForUpdates() }
+            val wanted = missing.filter { it.kind == ManagedEntry.KIND_MANGA }.map { it.pkg }
+            withTimeoutOrNull(8_000L) {
+                while (!wanted.all { w -> mangaExtensions.availableExtensionsFlow.value.any { it.pkgName == w } }) {
+                    kotlinx.coroutines.delay(500L)
+                }
+            }
+            logcat(LogPriority.INFO) {
+                val all = mangaExtensions.availableExtensionsFlow.value
+                "store listing: ${all.size} manga extensions, wanted ${wanted.map { w -> w to all.any { it.pkgName == w } }}"
+            }
+        }
+        if (missing.any { it.kind == ManagedEntry.KIND_ANIME }) {
+            runCatching { animeExtensions.findAvailableExtensions() }
+            runCatching { animeExtensions.checkForUpdates() }
+        }
         if (missing.any { it.kind == ManagedEntry.KIND_NOVEL }) {
             runCatching { novels.refreshCatalog(LnReaderPluginStore.DEFAULT_REPO_URL) }
         }
