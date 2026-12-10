@@ -437,7 +437,7 @@
     <string name="label_anime">Watch</string>
     <string name="label_manga">Read</string>
     <string name="label_recent_anime_updates">Watch Updates</string>
-    <string name="label_manga_sources">Read Sources</string>
+    <string name="label_manga_sources">Manga Sources</string>
     <string name="label_anime_sources">Watch Sources</string>
     <string name="label_watched_duration">Watched duration</string>
     <string name="label_watched_episodes">Watched</string>
