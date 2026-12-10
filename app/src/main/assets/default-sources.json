@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "minAppVersionCode": 0,
+  "ttlHours": 12,
+  "blocked": [],
+  "content": {
+    "manga": {
+      "enabled": true,
+      "activeCount": 2,
+      "entries": [
+        { "id": "mangadex", "name": "MangaDex", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.all.mangadex" },
+        { "id": "mangafire", "name": "MangaFire", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.all.mangafire" },
+        { "id": "mangakakalot", "name": "Mangakakalot", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.en.mangakakalot" }
+      ]
+    },
+    "anime": {
+      "enabled": true,
+      "activeCount": 1,
+      "entries": [
+        { "id": "anikoto", "name": "Anikoto", "kind": "anime", "pkg": "eu.kanade.tachiyomi.animeextension.en.anikoto" },
+        { "id": "reanime", "name": "Re:Anime", "kind": "anime", "pkg": "eu.kanade.tachiyomi.animeextension.en.reanime" },
+        { "id": "gogoanime", "name": "GogoAnime", "kind": "anime", "pkg": "eu.kanade.tachiyomi.animeextension.en.gogoanime" }
+      ]
+    },
+    "movies": {
+      "enabled": true,
+      "activeCount": 1,
+      "entries": [
+        { "id": "streamingcommunity", "name": "StreamingCommunity", "kind": "anime", "pkg": "eu.kanade.tachiyomi.animeextension.all.streamingcommunity" },
+        { "id": "movies2watch", "name": "Movies2Watch", "kind": "anime", "pkg": "eu.kanade.tachiyomi.animeextension.en.movies2watch" }
+      ]
+    },
+    "novels": {
+      "enabled": true,
+      "activeCount": 2,
+      "entries": [
+        { "id": "royalroad", "name": "Royal Road", "kind": "novel", "pkg": "royalroad" },
+        { "id": "scribblehub", "name": "Scribble Hub", "kind": "novel", "pkg": "scribblehub" }
+      ]
+    }
+  }
+}

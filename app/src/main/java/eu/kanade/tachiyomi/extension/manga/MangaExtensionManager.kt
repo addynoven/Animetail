@@ -277,6 +277,11 @@ class MangaExtensionManager(
         return installer.downloadAndInstall(extension)
     }
 
+    /** Installs through the app's own installer, with no system prompt. Used for the managed default sources. */
+    fun installPrivately(extension: MangaExtension.Available): Flow<InstallStep> {
+        return installer.downloadAndInstall(extension, true)
+    }
+
     fun updateExtension(extension: MangaExtension.Installed): Flow<InstallStep> {
         val update = extension.findUpdate(availableExtensionListFlow.value) ?: return emptyFlow()
         val isUpdateForPrivatelyInstalled = !extension.isShared

@@ -52,6 +52,18 @@ What Simple does the same: three tabs (Home, Library, More) on a plain Material3
 
 Deviations (honest): Neko's screens are built on its own MVVM/MangaDex data layer (`DisplayManga`, `BrowseHomePage`, its theme and cover components), so they could not be copied and rewired within this pass. Only `BottomBar.kt` was adapted (as `SimpleBottomBar.kt`, header and `NOTICE` entry added). Home, search and library reuse this app's own screens (`HomeFeedScreen`, `AnimeLibraryTab`/`MangaLibraryTab`/`RecentsTab`) with Simple-only wrappers in `ui/simple/`. No Neko name, logo, icons or strings are used. Advanced code only gained mode checks.
 
+### 0.3 Managed default sources (2026-12-10, batch 3 pass 2)
+
+Built: `DefaultSourcesConfig` (parse/validate), `DefaultSourcesPlanner` and `SourceHealth` (pure, unit tested), `DefaultSourcesManager` and `DefaultSourcesJob` in `ui/simple/`. Config: built-in `app/src/main/assets/default-sources.json`, remote `config/default-sources.json` (raw GitHub, `custom` branch, cached, ttl `ttlHours`). Remote beats cached beats built-in; bad JSON, other schema or `minAppVersionCode` too new is ignored. Entries are validated: extension packages only, no APK URLs; they are looked up in the stores the app already has.
+
+Order: manga MangaDex, MangaFire, Mangakakalot (2 kept active); anime Anikoto, Re:Anime, GogoAnime; movies StreamingCommunity, Movies2Watch; novels Royal Road, Scribble Hub plugins.
+
+Kill switch: `content.anime.enabled` in `config/default-sources.json` (remote, no release needed) and `app/src/main/assets/default-sources.json` (built-in). `false` turns off anime and movies together. `blocked` lists entry ids to drop anywhere. `content.<key>.entries` order is the fallback order.
+
+Behaviour: only in Simple, runs when the mode or ticks change and at app start. Extensions install through the private installer (no system prompt). Anything already installed, including by hand, counts as present and is never removed. 3 failures in a row mark a source dead and the next entry moves up and installs. Retry in the Simple search screen clears the dead marks. A 12 h WorkManager job refreshes config and updates only sources the app installed itself.
+
+Deviations: Advanced does not install defaults. Novels "no install" was read as installing two LNReader plugins in-process from the default repo (no APK, no prompt); drop the novels entry to avoid that. Health only comes from Simple search results. Not run on a device. The private installer can fail while a store still has `NO_SIGNING_KEY`; that counts as a failure and falls to the next entry.
+
 ## 1. Findings that contradict or complicate the owner's assumptions
 
 1. **The anime defaults are third-party repos with a DMCA history, and one fallback is weak.** `yuzono/aniyomi-extensions` (the *source* repo of the Yūzōnō index that carries Anikoto and Re:ANIME) is blocked by GitHub for a Crunchyroll DMCA notice (blocked 2026-02-05; the API returns HTTP 451). The *index* repo `yuzono/anime-repo` is still live and updated today, and the APKs still download (HTTP 200), but nobody can audit or rebuild them from source. Gogoanime exists only in SalmanBappi's repo (a one-person repo), version 16.10, pointing at `gogoanime.or.at`, an unofficial clone. The original Aniyomi Gogoanime/Anitaku source was removed on 2025-08-04 ("RIP Big 3: FMovies, DramaCool, GogoAnime/Anitaku"). Treat Gogoanime as unverified-working.

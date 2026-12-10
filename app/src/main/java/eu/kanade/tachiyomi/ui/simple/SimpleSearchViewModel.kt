@@ -54,6 +54,7 @@ class SimpleSearchViewModel(
     private val networkToLocalAnime: NetworkToLocalAnime,
     private val sourcePreferences: SourcePreferences,
     private val modePreferences: ModePreferences,
+    private val defaultSources: DefaultSourcesManager,
 ) : ViewModel() {
 
     data class State(
@@ -62,6 +63,7 @@ class SimpleSearchViewModel(
         val hits: List<SimpleHit<SimpleEntry>> = emptyList(),
         /** True when there was nothing to search in (no source for the picked content types yet). */
         val noSources: Boolean = false,
+        val sourcesDown: Boolean = false,
         /** Set only when every source failed, so partial failures never replace good results. */
         val error: Throwable? = null,
     ) {
@@ -70,6 +72,18 @@ class SimpleSearchViewModel(
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+
+    /** Brings back sources that were marked dead and checks the defaults again, then searches again. */
+    init {
+        viewModelScope.launch {
+            defaultSources.status.collect { st -> _state.update { it.copy(sourcesDown = st.exhausted.isNotEmpty()) } }
+        }
+    }
+
+    fun retrySources() {
+        defaultSources.retry()
+        search(_state.value.query)
+    }
 
     private var job: Job? = null
     private val dispatcher = Dispatchers.IO.limitedParallelism(5)
@@ -104,6 +118,7 @@ class SimpleSearchViewModel(
             }
             val total = mangaSources.size + animeSources.size
             if (total == 0) {
+                defaultSources.ensureAsync()
                 _state.update { it.copy(isLoading = false, noSources = true) }
                 return@launch
             }
@@ -124,10 +139,13 @@ class SimpleSearchViewModel(
                         }
                         val page = withContext(dispatcher) { source.getSearchManga(1, query, filters) }
                         val kind = kindOf(isVideo = false, isNovel = LnReaderNovelSource.isLnReaderId(source.id))
+                        defaultSources.reportSource(source.id, anime = false, ok = true)
                         page.mangas.map {
                             val manga = networkToLocalManga.await(it.toDomainManga(source.id))
                             SimpleHit<SimpleEntry>(kind, source.name, manga.title, SimpleEntry.MangaEntry(manga))
                         }
+                    }.onFailure {
+                        if (it !is CancellationException) defaultSources.reportSource(source.id, anime = false, ok = false)
                     }
                 }
             }
@@ -142,10 +160,13 @@ class SimpleSearchViewModel(
                             AnimeFilterList()
                         }
                         val page = withContext(dispatcher) { source.getSearchAnime(1, query, filters) }
+                        defaultSources.reportSource(source.id, anime = true, ok = true)
                         page.animes.map {
                             val anime = networkToLocalAnime.await(it.toDomainAnime(source.id))
                             SimpleHit<SimpleEntry>(ContentKind.ANIME, source.name, anime.title, SimpleEntry.AnimeEntry(anime))
                         }
+                    }.onFailure {
+                        if (it !is CancellationException) defaultSources.reportSource(source.id, anime = true, ok = false)
                     }
                 }
             }

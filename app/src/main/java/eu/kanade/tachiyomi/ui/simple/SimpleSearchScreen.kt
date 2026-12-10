@@ -100,18 +100,18 @@ fun SimpleSearchScreen(initialQuery: String) {
                         EmptyScreenAction(
                             stringRes = MR.strings.action_retry,
                             icon = Icons.Outlined.Refresh,
-                            onClick = { viewModel.search(text) },
+                            onClick = { viewModel.retrySources() },
                         ),
                     ),
                 )
 
-                state.noSources -> EmptyScreen(
+                state.noSources || (state.sourcesDown && state.hits.isEmpty()) -> EmptyScreen(
                     message = stringResource(TLMR.strings.simple_no_sources),
                     actions = listOf(
                         EmptyScreenAction(
                             stringRes = MR.strings.action_retry,
                             icon = Icons.Outlined.Refresh,
-                            onClick = { viewModel.search(text) },
+                            onClick = { viewModel.retrySources() },
                         ),
                     ),
                 )
