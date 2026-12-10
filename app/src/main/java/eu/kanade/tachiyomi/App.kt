@@ -378,14 +378,17 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             .launchIn(ProcessLifecycleOwner.get().lifecycleScope)
 
-        // Simple mode: keep the managed default sources installed for what the user ticked
-        eu.kanade.tachiyomi.ui.simple.DefaultSourcesJob.setupTask(this)
-        kotlinx.coroutines.flow.combine(
-            graph.modePreferences.appMode.changes(),
-            graph.modePreferences.visibilityFlow(),
-        ) { mode, _ -> mode }
-            .onEach { graph.defaultSourcesManager.ensureAsync() }
-            .launchIn(ProcessLifecycleOwner.get().lifecycleScope)
+        // Simple mode: keep the managed default sources installed. Main process only: WorkManager is not
+        // initialised in the secondary processes (error handler)
+        if (isMainProcess()) {
+            eu.kanade.tachiyomi.ui.simple.DefaultSourcesJob.setupTask(this)
+            kotlinx.coroutines.flow.combine(
+                graph.modePreferences.appMode.changes(),
+                graph.modePreferences.visibilityFlow(),
+            ) { mode, _ -> mode }
+                .onEach { graph.defaultSourcesManager.ensureAsync() }
+                .launchIn(ProcessLifecycleOwner.get().lifecycleScope)
+        }
 
         setAppCompatDelegateThemeMode(uiPreferences.themeMode.get())
 

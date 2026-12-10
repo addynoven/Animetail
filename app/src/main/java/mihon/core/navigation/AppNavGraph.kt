@@ -402,6 +402,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     entry<SettingsPowerUserScreen> {
         SettingsPowerUserScreen.Content()
     }
+    entry<eu.kanade.presentation.more.settings.screen.SettingsContentModeScreen> {
+        eu.kanade.presentation.more.settings.screen.SettingsContentModeScreen.Content()
+    }
     entry<SettingsEhScreen> {
         SettingsEhScreen.Content()
     }
