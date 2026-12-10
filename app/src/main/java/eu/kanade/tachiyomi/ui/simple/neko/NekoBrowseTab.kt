@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.network.httpHeaders
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.tachiyomi.ui.simple.neko.dex.DexRow
 import eu.kanade.tachiyomi.ui.simple.neko.dex.DexTitle
@@ -220,7 +221,14 @@ internal fun NekoCoverCard(title: DexTitle, size: androidx.compose.ui.unit.Dp, o
             .clickable(onClick = onClick),
     ) {
         AsyncImage(
-            model = title.coverUrl,
+            // uploads.mangadex.org sends browser-like User-Agents (the app default) to an anti-bot challenge
+            // instead of the image, so the cover request carries a plain app User-Agent
+            model = coil3.request.ImageRequest.Builder(LocalContext.current)
+                .data(title.coverUrl.ifBlank { null })
+                .httpHeaders(
+                    coil3.network.NetworkHeaders.Builder().set("User-Agent", "Animetail/1.0 (Android)").build(),
+                )
+                .build(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
