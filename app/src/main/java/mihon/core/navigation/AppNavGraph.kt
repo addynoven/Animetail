@@ -119,6 +119,10 @@ fun EntryProviderScope<NavKey>.appEntries() {
     entry<TopLevelRoute.Browse> {
         BrowseTab()
     }
+    // Pushed from the Simple Library menu
+    entry<TopLevelRoute.More> {
+        eu.kanade.tachiyomi.ui.more.MoreTab()
+    }
     entry<WebViewRoute> { route ->
         LocalAssistContentManager.current.Provide(route) {
             WebViewScreen(
