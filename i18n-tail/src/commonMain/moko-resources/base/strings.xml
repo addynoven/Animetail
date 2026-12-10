@@ -576,6 +576,11 @@
     <string name="neko_browse_no_results">No results.</string>
     <string name="neko_home_page">Home page</string>
     <string name="neko_search">Search</string>
+    <string name="neko_artwork">Artwork</string>
+    <string name="neko_similar">Similar titles</string>
+    <string name="neko_tags">Tags:</string>
+    <string name="neko_more">More</string>
+    <string name="neko_less">Less</string>
     <string name="simple_tab_other">Anime &amp; novels</string>
     <string name="simple_mode_title">How the app looks</string>
     <string name="simple_mode_simple">Simple</string>

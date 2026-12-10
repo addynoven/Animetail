@@ -36,6 +36,7 @@ import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.DuplicateMangaDialog
 import eu.kanade.presentation.entries.manga.MangaScreen
 import eu.kanade.presentation.entries.manga.components.MangaCoverDialog
+import eu.kanade.presentation.entries.manga.components.NekoMangaHeader
 import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
@@ -58,6 +59,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import eu.kanade.domain.ui.model.AppMode
 import mihon.app.di.appGraph
 import mihon.core.navigation.BrowseMangaSourceRoute
 import mihon.core.navigation.CategoryRoute
@@ -351,6 +353,11 @@ private fun MangaDetailContent(
     val isHttpSource = remember { successState.source is HttpSource }
     val haptic = LocalHapticFeedback.current
     val isTabletUi = isTabletUi()
+    // Simple mode with manga ticked uses the Neko-style header on the phone layout
+    val simpleNeko = remember {
+        val modePrefs = context.appGraph.modePreferences
+        modePrefs.appMode.get() == AppMode.SIMPLE && modePrefs.showManga.get()
+    }
 
     MangaScreen(
         state = successState,
@@ -445,6 +452,37 @@ private fun MangaDetailContent(
         onChapterSelected = viewModel::toggleSelection,
         onAllChapterSelected = viewModel::toggleAllSelection,
         onInvertSelection = viewModel::invertSelection,
+        nekoHeader = if (simpleNeko) {
+            { topPadding ->
+                NekoMangaHeader(
+                    manga = successState.manga,
+                    topPadding = topPadding,
+                    onFavoriteClick = {
+                        if (successState.manga.favorite) {
+                            viewModel.showRemoveFromLibraryDialog()
+                        } else {
+                            viewModel.toggleFavorite()
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    },
+                    onArtworkClick = viewModel::showCoverDialog,
+                    onSimilarClick = showRelatedMangasScreen,
+                    onWebViewClick = {
+                        openMangaInWebView(navigator, viewModel.manga, viewModel.source)
+                    }.takeIf { isHttpSource },
+                    onTrackingClick = {
+                        if (!successState.hasLoggedInTrackers) {
+                            navigator.openSettings(SettingsTrackingScreen, isTabletUi)
+                        } else {
+                            viewModel.showTrackDialog()
+                        }
+                    },
+                    onTagClick = { performGenreSearch(navigator, resultEventBus, it, viewModel.source!!) },
+                )
+            }
+        } else {
+            null
+        },
     )
 }
 // KMK <--

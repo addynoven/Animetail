@@ -33,6 +33,14 @@ enum class DexRowKind { POPULAR_NEW, LATEST, SEASONAL, DEV_PICKS, RECENTLY_ADDED
 
 data class DexRow(val kind: DexRowKind, val title: String, val titles: List<DexTitle>)
 
+/** What the title page header shows besides this app's own data. */
+data class DexDetails(
+    val originalLanguage: String?,
+    val rating: Double?,
+    val follows: Int?,
+    val comments: Int?,
+)
+
 data class DexPage(val titles: List<DexTitle>, val hasNext: Boolean)
 
 class MangaDexApi(
@@ -179,15 +187,34 @@ class MangaDexApi(
         dto.data.toTitle()
     }.getOrNull()
 
-    suspend fun statistics(uuid: String): StatisticsDto? = runCatching {
-        get<StatisticResponseDto>(url("/statistics/manga/$uuid", emptyList())).statistics[uuid]
-    }.getOrNull()
+    suspend fun details(uuid: String): DexDetails? = coroutineScope {
+        val stats = async {
+            runCatching {
+                get<StatisticResponseDto>(url("/statistics/manga/$uuid", emptyList())).statistics[uuid]
+            }.getOrNull()
+        }
+        val language = async {
+            runCatching { get<MangaDto>(url("/manga/$uuid", emptyList())).data.attributes.originalLanguage }.getOrNull()
+        }
+        val s = stats.await()
+        val l = language.await()
+        if (s == null && l == null) {
+            null
+        } else {
+            DexDetails(l, s?.rating?.average ?: s?.rating?.bayesian, s?.follows, s?.comments?.repliesCount)
+        }
+    }
 
     private fun pickTitle(titles: Map<String, String?>, originalLanguage: String): String =
         titles["en"] ?: titles[originalLanguage] ?: titles["$originalLanguage-ro"]
             ?: titles.values.firstNotNullOfOrNull { it } ?: ""
 
     companion object {
+        private val UUID = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+        /** The MangaDex id in an entry url such as /manga/<uuid>, or null for any other source. */
+        fun uuidOf(url: String): String? = UUID.find(url)?.value
+
         const val BASE = "https://api.mangadex.org"
         const val CDN = "https://uploads.mangadex.org"
         private const val SEASONAL_URL = "https://antsylich.github.io/mangadex-seasonal/seasonal-list.min.json"
