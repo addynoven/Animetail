@@ -139,3 +139,15 @@
     public static int d(...);
     public static int i(...);
 }
+
+# Novel (LNReader) plugin runtime. The JS side calls these by name:
+# - WebView runner: @JavascriptInterface methods (fetch/onResult/onError) on the __native bridge
+# - QuickJS runner: NativeBridge interface bound through reflection
+# R8 renaming/stripping them made novel sources load forever in release builds.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keepattributes JavascriptInterface
+-keep class eu.kanade.tachiyomi.source.novel.** { *; }
+-keep interface eu.kanade.tachiyomi.source.novel.LnReaderQuickJsRunner$NativeBridge { *; }
+-keep class app.cash.quickjs.** { *; }
