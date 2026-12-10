@@ -10,116 +10,76 @@
 
 # Neon Manga
 
-### Custom Animetail fork with TachiyomiSY / Komikku features.
-Discover, read, and watch manga, anime, and series on Android — combining Animetail with SY, Komikku, and J2K power-user tools.
+**Read manga and novels, watch anime and series, in one Android app.**
+A fork of [Animetail](https://github.com/Animetailapp/Animetail) (itself built on Aniyomi and Mihon) with a simple mode, novel support and a lot of quality-of-life work.
 
-[Releases](https://github.com/addynoven/Animetail/releases) · [Release builds](https://github.com/addynoven/Animetail/actions/workflows/release.yml) · [Upstream sync](https://github.com/addynoven/Animetail/actions/workflows/sync-upstream.yml) · [Apache-2.0 License](/LICENSE)
-
-## Download
-
-**[Download Latest APK (`v0.22.0.0-custom`)](https://github.com/addynoven/Animetail/releases/latest)** · [Upstream Releases](https://github.com/Animetailapp/Animetail/releases)
-
-*Requires Android 8.0 or higher.*
-
-**Which file?** Open the [latest release](https://github.com/addynoven/Animetail/releases/latest) and download an APK from *Assets*: `app-arm64-v8a-release.apk` for almost every modern phone, `app-universal-release.apk` if unsure, `armeabi-v7a` for old 32-bit phones, `x86`/`x86_64` for emulators and Chromebooks. Android will ask you to allow installs from your browser the first time.
-
-## Releasing (maintainers)
-
-Two workflows, nothing else builds a release:
-
-1. **Weekly Safe Upstream Sync** (`sync-upstream.yml`): merges upstream into `custom`, compile-checks it, and fast-forwards `custom` if clean. No release.
-2. **Release** (`release.yml`): runs on push to `custom`, and publishes a GitHub release only when `versionName` in `app/build.gradle.kts` changed. To ship: bump `versionName` (and `versionCode`), push to `custom`. The release is tagged `v<versionName>-custom` and carries all APKs. An existing tag is never rebuilt.
-
-Signing needs four repository secrets (Settings, Secrets and variables, Actions): `KEYSTORE_BASE64` (`base64 -w0 your.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Use the same key as earlier releases so updates install over each other.
-
-## Features
-
-<div align="left">
-
-Features include:
-* Animetail:
-    * Multimedia Home Feed with Movies, Series, Anime, and Manga recommendations
-    * Hero Media Carousel with auto-scrolling (4s), indicator dots, and TMDB/AniList trends integration
-    * Direct launch from "Continue watching & reading" cards with exact progress formatting
-    * Real tracking scores (MAL/AniList/TMDB) and rating badges on media items
-    * Support for Cast functionality
-    * Support themes monet
-    * Android tv compatibility (only banner)
-    * Optimized Discord Rich Presence for Manga and Anime, no external API.
-
-* Kuukiyomi:
-    * Torrent support(Needs right extensions) (@Diegopyl1209)
-    * Custom Theme support
-    * resmush.it(Data Saver Provider)
-    * Group by tags in library
-    * Discord Rich Presence for Manga
-* Aniyomi:
-    * Watching videos
-    * View images
-    * Torrent streaming support
-    * Support for thumbnail preview when seeking in player
-    * Embedded HTTP server for extensions
-    * Local reading/watching of downloaded content
-    * A configurable reader with multiple viewers, reading directions and other settings.
-    * A configurable player built on mpv-android with multiple options and settings
-    * Tracker support: [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com), [Shikimori](https://shikimori.one), [Bangumi](https://bgm.tv/), and [Hikka](https://hikka.io/)
-    * Categories to organize your library
-    * Light and dark themes
-    * Create backups locally to read/watch offline or to your desired cloud service
-* Mihon:
-    * Advanced library search supporting logical/comparison operators, field-specific prefixes, and nested expressions
-    * Vertical chapter navigator for long strip mode with customizable height and reader settings
-    * Resumable image downloads
-    * Split extension lists support with `index.pb` format
-* Other fork features:
-    * TachiyomiSY:
-        * Data Saver
-        * Edit Info
-        * Library Grouping
-        * Double Pages
-    * Animiru:
-        * Discord Rich Presence
-    * TachiyomiJ2K:
-        * Page Preload
-    * Komikku:
-        * Repository visibility toggle, icon support, and name display
-* Neon Manga:
-    * Saved searches inside the Filter modal (with Update / Add to feed / Delete)
-    * Manga sources in Browse Feed & bulk selection in Browse
-    * Clean Title button in Edit Info, Merge Entries, and AniList Recommendations
-    * Custom drag-and-drop library sort & Library Update Errors screen
-    * Batch "Trust all untrusted extensions" & default anime/manga extension stores
-    * Built-in E-Hentai & ExHentai sources + **Settings → E-Hentai**
-    * Opt-in **Settings → Power-user** toggles (collapsible categories, launcher shortcuts, Recents tab, Browse fast scroller)
+[Download](https://github.com/addynoven/Animetail/releases/latest) · [Releases](https://github.com/addynoven/Animetail/releases) · [Report an issue](https://github.com/addynoven/Animetail/issues) · [License](./LICENSE)
 
 </div>
 
+## Download
+
+1. Open the **[latest release](https://github.com/addynoven/Animetail/releases/latest)**.
+2. Under *Assets*, download **`app-arm64-v8a-release.apk`**. It fits almost every phone made in the last several years.
+3. Open it. Android asks once to allow installs from your browser.
+
+Not sure which file? `app-universal-release.apk` works everywhere but is about three times bigger. `armeabi-v7a` is for old 32-bit phones, `x86` and `x86_64` are for emulators and Chromebooks. Requires Android 8.0 or higher.
+
+Updates install over the top of the old version and keep your library, as long as you stay on the same release key (all releases from this repo are signed with it).
+
+## What is different here
+
+**Simple and Advanced mode.** A first-run setup asks what you want to read or watch, then shows only that.
+- **Simple** is a small, Neko-style app for manga: Library, Feed and Browse, with Popular, Latest and Seasonal rows, and a clean title page.
+- **Advanced** is the full app: manga, anime, novels and live TV, every setting, every source.
+- Switch any time in Settings, then *Content and mode*. Hiding something never touches your library, history or downloads.
+
+**Sources that set themselves up.** Simple mode installs a working set of extensions for you and keeps them healthy: MangaFire first, then Mangakakalot, then MangaDex, with automatic fallback when one is down. No repository hunting.
+
+**Novels.** Read web and light novels through LNReader-style plugins, with a built-in runtime for them.
+
+**Related titles.** Watch order and recommendations on a title page, from AniList first, then Jikan, Kitsu and MangaUpdates as fallbacks.
+
+**Everything from the upstream apps** is still here, including:
+- Anime and video playback (mpv-based player, torrent streaming, thumbnail preview, Cast)
+- A configurable manga reader with several viewers and directions
+- Tracking with MyAnimeList, AniList, Kitsu, MangaUpdates, Shikimori, Bangumi and Hikka
+- Categories, advanced library search, local backups and cloud backup, downloads and local source
+- Features from TachiyomiSY, TachiyomiJ2K, Komikku and Animiru (Data Saver, Edit Info, library grouping, double pages, page preload, Discord Rich Presence)
+- Neon Manga extras: saved searches, drag-and-drop library sort, Library Update Errors screen, trust-all-extensions, E-Hentai settings, and opt-in power-user toggles
+
+The app ships with no content. Extensions and sources come from third parties.
+
+## Building from source
+
+The release workflow does this for you (see below). To build locally you need JDK 21 and the Android SDK:
+
+```
+./gradlew :app:assembleDebug
+```
+
+Release builds need a `keystore.properties` file (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Design notes live in [`docs/`](./docs), for example the [mode design](./docs/onboarding-modes-design.md) and [novel plugin runtime](./docs/lnreader-plugin-runtime.md).
+
+## Releasing (maintainers)
+
+Two workflows, and nothing else builds a release:
+
+1. **Weekly Safe Upstream Sync** (`sync-upstream.yml`) merges upstream into `custom`, compile-checks it, and fast-forwards `custom` if the merge is clean. It publishes nothing.
+2. **Release** (`release.yml`) runs on pushes to `custom` and publishes a GitHub release only when `versionName` in `app/build.gradle.kts` changed. To ship: bump `versionName` and `versionCode`, push to `custom`. The release is tagged `v<versionName>-custom` and carries every APK. An existing tag is never rebuilt. It can also be run by hand from the Actions tab.
+
+Signing uses four repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+
 ## Contributing
 
-[Code of conduct](./CODE_OF_CONDUCT.md) · [Contributing guide](./CONTRIBUTING.md)
+Pull requests are welcome; open an issue first for big changes. See the [code of conduct](./CODE_OF_CONDUCT.md) and [contributing guide](./CONTRIBUTING.md). Upstream projects: [Animetail](https://github.com/Animetailapp/Animetail), [Aniyomi](https://github.com/aniyomiorg/aniyomi), [Mihon](https://github.com/mihonapp/mihon).
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+The Simple-mode screens are inspired by [Neko](https://github.com/nekomangaorg/Neko) (Apache-2.0); see [NOTICE](./NOTICE).
 
-Before reporting a new issue, take a look at the [FAQ](https://aniyomi.org/docs/faq/general), the [changelog](https://aniyomi.org/changelogs/) and the already opened [issues](https://github.com/Animetailapp/animetail/issues); if you got any questions, join our [Discord server](https://discord.gg/F32UjdJZrR).
+## Disclaimer
 
-### Repositories
+The developers of this application have no affiliation with any content provider, and the app hosts no content.
 
-[![aniyomiorg/aniyomi-website - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-website&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-website/)
-[![aniyomiorg/aniyomi-mpv-lib - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-mpv-lib&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-mpv-lib/)
-
-### Credits
-
-Thank you to all the people who have contributed!
-
-<a href="https://github.com/Animetailapp/Animetail/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=Animetailapp/Animetail" alt="Animetail app contributors" title="Animetail app contributors" width="800"/>
-</a>
-
-### Disclaimer
-
-The developer(s) of this application does not have any affiliation with the content providers available, and this application hosts zero content.
-
-### License
+## License
 
 <pre>
 Copyright © 2015 Javier Tomás
@@ -139,5 +99,3 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 </pre>
-
-</div>
