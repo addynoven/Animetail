@@ -42,7 +42,7 @@ Status legend: 📋 Planned · 🚧 In progress · ✅ Verified on device · ❌
 
 | ID | Title | Area | Branch | Default | Status |
 |---|---|---|---|---|---|
-| P-01 | Legal Live TV (`iptv-org/iptv`) M3U source/extension via `mpv` | Extensions · Live TV | `feat/iptv-extension` | Off (opt-in) | 📋 Planned |
+| P-01 | Legal Live TV (`iptv-org/iptv`) M3U source/extension via `mpv` | Extensions · Live TV | `feat/iptv-extension` | Off (opt-in) | 📝 Design done: `docs/iptv-live-design.md` (awaiting go-ahead) |
 | P-02 | Audio Extension API + `NeonPlayer` background service integration | Extensions · Audio | `feat/audio-extensions` | Off (opt-in) | 📋 Planned |
 | P-03 | Cherry-pick best `NeonPlayer` UX/gesture upgrades into `mpv` player | Player · UX | `feat/neonplayer-ux` | Opt-in / Core | 📋 Planned |
 | P-04 | Modular mode toggles in Settings (Manga / Anime / Live TV / Audio) | Core · Settings | `feat/mode-toggles` | Manga + Anime on; Live TV + Audio off | 📋 Planned |
