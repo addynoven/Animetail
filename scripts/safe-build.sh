@@ -6,7 +6,7 @@
 #   - low priority (nice/ionice), and refused when RAM is already tight
 # Usage: scripts/safe-build.sh :app:assembleDebug [more gradle args]
 set -euo pipefail
-export JAVA_HOME="${JAVA_HOME:-/opt/android-studio/jbr}"
+export JAVA_HOME="${SAFE_JAVA_HOME:-/opt/android-studio/jbr}"   # Android Studio JDK: the only one that can compile this project
 LOCK=/tmp/safe-gradle.lock   # shared with ~/.local/bin/safe-gradle so every build on this PC is serialized
 MIN_AVAIL_MB=4500
 
