@@ -156,7 +156,7 @@ class LnReaderQuickJsRunner(
     }
 
     companion object {
-        internal val SHIM_JS = """
+        private val BASE_SHIM_JS = """
             if (typeof URLSearchParams === 'undefined') {
                 globalThis.URLSearchParams = function(init) {
                     this._pairs = [];
@@ -280,13 +280,59 @@ class LnReaderQuickJsRunner(
                 if (this.h.onend) this.h.onend();
             };
 
-            function __require(name) {
-                if (name === '@libs/fetch') {
+            // ---- minimal UTF-8 / base64 globals (QuickJS has none; the WebView already has them) ----
+            if (typeof TextEncoder === 'undefined') {
+                globalThis.TextEncoder = function() { this.encoding = 'utf-8'; };
+                TextEncoder.prototype.encode = function(str) {
+                    var s = unescape(encodeURIComponent(String(str === undefined ? '' : str)));
+                    var out = new Uint8Array(s.length);
+                    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+                    return out;
+                };
+            }
+            if (typeof TextDecoder === 'undefined') {
+                globalThis.TextDecoder = function() { this.encoding = 'utf-8'; };
+                TextDecoder.prototype.decode = function(bytes) {
+                    if (!bytes) return '';
+                    var u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes.buffer || bytes);
+                    var s = '';
+                    for (var i = 0; i < u8.length; i += 4096) s += String.fromCharCode.apply(null, u8.subarray(i, i + 4096));
+                    try { return decodeURIComponent(escape(s)); } catch (e) { return s; }
+                };
+            }
+            if (typeof btoa === 'undefined') {
+                var __B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+                globalThis.btoa = function(input) {
+                    var str = String(input), out = '';
+                    for (var i = 0; i < str.length; i += 3) {
+                        var a = str.charCodeAt(i), b = str.charCodeAt(i + 1), c = str.charCodeAt(i + 2);
+                        out += __B64.charAt(a >> 2) + __B64.charAt(((a & 3) << 4) | ((b || 0) >> 4)) +
+                            (i + 1 < str.length ? __B64.charAt(((b & 15) << 2) | ((c || 0) >> 6)) : '=') +
+                            (i + 2 < str.length ? __B64.charAt(c & 63) : '=');
+                    }
+                    return out;
+                };
+                globalThis.atob = function(input) {
+                    var str = String(input).replace(/[=\s]+/g, ''), out = '', bits = 0, acc = 0;
+                    for (var i = 0; i < str.length; i++) {
+                        var v = __B64.indexOf(str.charAt(i));
+                        if (v < 0) throw new Error('Invalid character');
+                        acc = (acc << 6) | v; bits += 6;
+                        if (bits >= 8) { bits -= 8; out += String.fromCharCode((acc >> bits) & 255); }
+                    }
+                    return out;
+                };
+            }
+
+            // ---- require() registry. Libraries are built lazily and cached; unknown ones fail loudly ----
+            var __libCache = {};
+            var __libFactories = {
+                '@libs/fetch': function() {
                     var fetchApi = function(url, init) {
                         init = init || {};
                         var method = init.method || 'GET';
                         var headers = init.headers || {};
-                        var body = init.body !== undefined ? String(init.body) : null;
+                        var body = init.body !== undefined && init.body !== null ? String(init.body) : null;
                         var raw = __native.fetch(String(url), String(method), JSON.stringify(headers), body);
                         var res = JSON.parse(raw);
                         return Promise.resolve({
@@ -306,8 +352,8 @@ class LnReaderQuickJsRunner(
                             return fetchApi(url, init).then(function(r) { return r.text(); });
                         }
                     };
-                }
-                if (name === '@libs/filterInputs') {
+                },
+                '@libs/filterInputs': function() {
                     return {
                         FilterTypes: {
                             TextInput: 'Text',
@@ -317,8 +363,8 @@ class LnReaderQuickJsRunner(
                             Switch: 'Switch'
                         }
                     };
-                }
-                if (name === '@libs/novelStatus') {
+                },
+                '@libs/novelStatus': function() {
                     return {
                         NovelStatus: {
                             Unknown: 'Unknown',
@@ -330,13 +376,13 @@ class LnReaderQuickJsRunner(
                             OnHiatus: 'On Hiatus'
                         }
                     };
-                }
-                if (name === '@libs/isAbsoluteUrl') {
+                },
+                '@libs/isAbsoluteUrl': function() {
                     return {
                         isUrlAbsolute: function(u) { return /^https?:\/\//i.test(String(u || '')); }
                     };
-                }
-                if (name === '@libs/storage') {
+                },
+                '@libs/storage': function() {
                     return {
                         storage: {
                             get: function(k) { return __storageMap[k]; },
@@ -345,12 +391,34 @@ class LnReaderQuickJsRunner(
                             clearAll: function() { __storageMap = {}; }
                         }
                     };
+                },
+                'htmlparser2': function() { return { Parser: HtmlParser }; },
+                'cheerio': __makeCheerio,
+                'dayjs': __makeDayjs,
+                '@libs/pluginError': __makePluginError,
+                '@libs/aes': __makeAes
+            };
+
+            function __require(name) {
+                name = String(name);
+                if (Object.prototype.hasOwnProperty.call(__libCache, name)) return __libCache[name];
+                var factory = Object.prototype.hasOwnProperty.call(__libFactories, name) ? __libFactories[name] : null;
+                if (!factory && /^dayjs\/(plugin|locale)\//.test(name)) {
+                    // dayjs plugins/locales are accepted but ignored: the dayjs shim implements what plugins use directly
+                    factory = function() { var noop = function() {}; noop.default = noop; noop.__esModule = true; return noop; };
                 }
-                if (name === 'htmlparser2') {
-                    return { Parser: HtmlParser };
-                }
-                return {};
+                if (!factory) throw new Error('Unsupported plugin library: ' + name);
+                return (__libCache[name] = factory());
             }
         """.trimIndent()
+
+        /** Everything a plugin needs: globals, the shared JS libraries and the `__require` registry. */
+        internal val SHIM_JS: String = listOf(
+            LnReaderJsLibs.CHEERIO_JS,
+            LnReaderJsLibs.DAYJS_JS,
+            LnReaderJsLibs.PLUGIN_ERROR_JS,
+            LnReaderJsLibs.AES_JS,
+            BASE_SHIM_JS,
+        ).joinToString("\n")
     }
 }
