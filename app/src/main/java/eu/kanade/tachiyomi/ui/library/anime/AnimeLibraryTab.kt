@@ -215,55 +215,57 @@ fun AnimeLibraryTab() {
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { contentPadding ->
-        when {
-            state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+        // The Videos | Live switch is always shown, so Live stays reachable while the library is
+        // loading or empty (before, an empty library hid it).
+        var watchModeTab by rememberSaveable { mutableIntStateOf(0) }
+        val watchTabs = listOf(
+            stringResource(TLMR.strings.library_tab_videos),
+            stringResource(TLMR.strings.library_tab_live),
+        )
+        val layoutDirection = LocalLayoutDirection.current
+        val bodyPadding = PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDirection),
+            end = contentPadding.calculateEndPadding(layoutDirection),
+            bottom = contentPadding.calculateBottomPadding(),
+        )
 
-            state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
-                val handler = LocalUriHandler.current
-                EmptyScreen(
-                    stringRes = MR.strings.information_empty_library,
-                    modifier = Modifier.padding(contentPadding),
-                    actions = persistentListOf(
-                        EmptyScreenAction(
-                            stringRes = MR.strings.getting_started_guide,
-                            icon = Icons.AutoMirrored.Outlined.HelpOutline,
-                            onClick = { handler.openUri(GETTING_STARTED_URL) },
-                        ),
-                    ),
-                )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = contentPadding.calculateTopPadding()),
+        ) {
+            SecondaryTabRow(selectedTabIndex = watchModeTab) {
+                watchTabs.forEachIndexed { index, label ->
+                    Tab(
+                        selected = watchModeTab == index,
+                        onClick = { watchModeTab = index },
+                        text = { Text(label) },
+                    )
+                }
             }
 
-            // A new pager for the library with or without the secret categories, opened on the page the
-            // view model picked for it
-            else -> key(state.secretCategoriesShown) {
-                var watchModeTab by rememberSaveable { mutableIntStateOf(0) }
-                val watchTabs = listOf(
-                    stringResource(TLMR.strings.library_tab_videos),
-                    stringResource(TLMR.strings.library_tab_live),
-                )
-                val layoutDirection = LocalLayoutDirection.current
-                val bodyPadding = PaddingValues(
-                    start = contentPadding.calculateStartPadding(layoutDirection),
-                    end = contentPadding.calculateEndPadding(layoutDirection),
-                    bottom = contentPadding.calculateBottomPadding(),
-                )
+            if (watchModeTab == 0) {
+                when {
+                    state.isLoading -> LoadingScreen(Modifier.padding(bodyPadding))
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = contentPadding.calculateTopPadding()),
-                ) {
-                    SecondaryTabRow(selectedTabIndex = watchModeTab) {
-                        watchTabs.forEachIndexed { index, label ->
-                            Tab(
-                                selected = watchModeTab == index,
-                                onClick = { watchModeTab = index },
-                                text = { Text(label) },
-                            )
-                        }
+                    state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
+                        val handler = LocalUriHandler.current
+                        EmptyScreen(
+                            stringRes = MR.strings.information_empty_library,
+                            modifier = Modifier.padding(bodyPadding),
+                            actions = persistentListOf(
+                                EmptyScreenAction(
+                                    stringRes = MR.strings.getting_started_guide,
+                                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                                    onClick = { handler.openUri(GETTING_STARTED_URL) },
+                                ),
+                            ),
+                        )
                     }
 
-                    if (watchModeTab == 0) {
+                    // A new pager for the library with or without the secret categories, opened on the page the
+                    // view model picked for it
+                    else -> key(state.secretCategoriesShown) {
                         AnimeLibraryContent(
                             categories = state.categories,
                             searchQuery = state.searchQuery,
@@ -300,13 +302,13 @@ fun AnimeLibraryTab() {
                                 )
                             },
                         ) { state.getAnimelibItemsByPage(it) }
-                    } else {
-                        LiveTab(
-                            contentPadding = bodyPadding,
-                            onOpenSources = { navigator.push(LiveSourcesRoute) },
-                        )
                     }
                 }
+            } else {
+                LiveTab(
+                    contentPadding = bodyPadding,
+                    onOpenSources = { navigator.push(LiveSourcesRoute) },
+                )
             }
         }
     }
