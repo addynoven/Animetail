@@ -45,6 +45,7 @@ import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.entries.anime.model.toSAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.items.episode.interactor.SyncEpisodesWithSource
+import eu.kanade.domain.related.SyncAnimeRelatedTitles
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.anime.interactor.AddAnimeTracks
 import eu.kanade.domain.track.anime.interactor.RefreshAnimeTracks
@@ -100,10 +101,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -150,6 +151,8 @@ import tachiyomi.domain.items.season.interactor.SetAnimeDefaultSeasonFlags
 import tachiyomi.domain.items.season.service.getSeasonSortComparator
 import tachiyomi.domain.items.season.service.seasonSortAlphabetically
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.related.model.RelatedTitles
+import tachiyomi.domain.related.repository.AnimeRelatedTitlesRepository
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.storage.service.StoragePreferences
@@ -200,6 +203,8 @@ class AnimeViewModel(
     private val setAnimeDefaultSeasonFlags: SetAnimeDefaultSeasonFlags,
     private val getRelatedAnime: GetRelatedAnime,
     private val syncRelatedAnimeWithSource: SyncRelatedAnimeWithSource,
+    private val relatedTitlesRepository: AnimeRelatedTitlesRepository,
+    private val syncRelatedTitles: SyncAnimeRelatedTitles,
     private val setSeenStatus: SetSeenStatus,
     private val updateEpisode: UpdateEpisode,
     private val updateAnime: UpdateAnime,
@@ -389,6 +394,7 @@ class AnimeViewModel(
             observeTrackers()
 
             observeRelatedAnime()
+            observeRelatedTitles()
             syncRelatedAnime()
 
             // Fetch info-episodes when needed
@@ -1881,6 +1887,42 @@ class AnimeViewModel(
         }
     }
 
+    private fun observeRelatedTitles() {
+        viewModelScope.launchIO {
+            combine(
+                relatedTitlesRepository.subscribe(animeId),
+                sourcePreferences.sourceRelations.changes(),
+                sourcePreferences.sourceRecommendations.changes(),
+            ) { titles, showRelations, showRecommendations ->
+                titles.copy(
+                    chain = titles.chain.takeIf { showRelations }.orEmpty(),
+                    sideStories = titles.sideStories.takeIf { showRelations }.orEmpty(),
+                    recommendations = titles.recommendations.takeIf { showRecommendations }.orEmpty(),
+                )
+            }
+                .distinctUntilChanged()
+                .collectLatest { titles -> updateSuccessState { it.copy(relatedTitles = titles) } }
+        }
+    }
+
+    private var relatedTitlesRequested = false
+
+    /** Fetches the AniList order and recommendations. Called when the description is expanded, once per screen. */
+    fun loadRelatedTitles() {
+        val state = successState ?: return
+        if (relatedTitlesRequested) return
+        relatedTitlesRequested = true
+        if (!sourcePreferences.sourceRelations.get() && !sourcePreferences.sourceRecommendations.get()) return
+
+        viewModelScope.launchIO {
+            try {
+                syncRelatedTitles.await(state.anime)
+            } catch (e: Throwable) {
+                logcat(LogPriority.ERROR, e) { "Failed to fetch related titles" }
+            }
+        }
+    }
+
     // Related anime - end
 
     // Track sheet - start
@@ -2067,6 +2109,7 @@ class AnimeViewModel(
             // <-- AM
             val relatedAnime: List<AnimeRelationGroup> = emptyList(),
             val isLoadingRelatedAnime: Boolean = false,
+            val relatedTitles: RelatedTitles = RelatedTitles.EMPTY,
             val isRefreshingData: Boolean = false,
             val dialog: Dialog? = null,
             val hasPromptedToAddBefore: Boolean = false,

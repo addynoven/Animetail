@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <plurals name="related_side_stories_chip">
+        <item quantity="one">+%1$d side story / spin-off</item>
+        <item quantity="other">+%1$d side stories / spin-offs</item>
+    </plurals>
     <plurals name="eh_retry_toast">
         <item quantity="zero">Retrying 0 failed pages…</item>
         <item quantity="one">Retrying %1$d failed page…</item>

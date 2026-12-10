@@ -72,6 +72,11 @@ data object SettingsBrowseScreen : SearchableSettings {
                         title = stringResource(TLMR.strings.pref_source_recommendations),
                         subtitle = stringResource(TLMR.strings.pref_source_recommendations_summary),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.relatedUseAnilist,
+                        title = stringResource(TLMR.strings.pref_related_use_anilist),
+                        subtitle = stringResource(TLMR.strings.pref_related_use_anilist_summary),
+                    ),
                     // KMK <--
 //                    kotlin.run {
 //                        val count by sourcePreferences.sourcesTabCategories().collectAsState()

@@ -105,6 +105,7 @@ import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.service.missingEntriesCount
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.related.model.RelatedMedia
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -193,6 +194,8 @@ fun AnimeScreen(
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
     relatedAnimeDisplayMode: LibraryDisplayMode,
+    onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedDescriptionExpanded: () -> Unit,
     // KMK -->
     getAnimeState: @Composable (Anime) -> State<Anime>,
     onRelatedAnimesScreenClick: () -> Unit,
@@ -269,6 +272,8 @@ fun AnimeScreen(
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
+            onRelatedMediaClick = onRelatedMediaClick,
+            onRelatedDescriptionExpanded = onRelatedDescriptionExpanded,
             // KMK -->
             getAnimeState = getAnimeState,
             onRelatedAnimesScreenClick = onRelatedAnimesScreenClick,
@@ -332,6 +337,8 @@ fun AnimeScreen(
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
             relatedAnimeDisplayMode = relatedAnimeDisplayMode,
+            onRelatedMediaClick = onRelatedMediaClick,
+            onRelatedDescriptionExpanded = onRelatedDescriptionExpanded,
             // KMK -->
             getAnimeState = getAnimeState,
             onRelatedAnimesScreenClick = onRelatedAnimesScreenClick,
@@ -415,6 +422,8 @@ private fun AnimeScreenSmallImpl(
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
     relatedAnimeDisplayMode: LibraryDisplayMode,
+    onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedDescriptionExpanded: () -> Unit,
     // KMK -->
     getAnimeState: @Composable ((Anime) -> State<Anime>),
     onRelatedAnimesScreenClick: () -> Unit,
@@ -652,6 +661,9 @@ private fun AnimeScreenSmallImpl(
                             onRelatedClick = onRelatedAnimeClicked,
                             onRelatedLongClick = onRelatedAnimeLongClicked,
                             relatedDisplayMode = relatedAnimeDisplayMode,
+                            relatedTitles = state.relatedTitles,
+                            onRelatedMediaClick = onRelatedMediaClick,
+                            onFirstExpanded = onRelatedDescriptionExpanded,
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
                     }
@@ -906,6 +918,8 @@ fun AnimeScreenLargeImpl(
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
     relatedAnimeDisplayMode: LibraryDisplayMode,
+    onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedDescriptionExpanded: () -> Unit,
     // KMK -->
     getAnimeState: @Composable ((Anime) -> State<Anime>),
     onRelatedAnimesScreenClick: () -> Unit,
@@ -1110,6 +1124,9 @@ fun AnimeScreenLargeImpl(
                                 onRelatedClick = onRelatedAnimeClicked,
                                 onRelatedLongClick = onRelatedAnimeLongClicked,
                                 relatedDisplayMode = relatedAnimeDisplayMode,
+                                relatedTitles = state.relatedTitles,
+                                onRelatedMediaClick = onRelatedMediaClick,
+                                onFirstExpanded = onRelatedDescriptionExpanded,
                             )
                             // Cast is shown below the genres/tags on large layout as well,
                             // but only when trackers are in use and there is cast data.

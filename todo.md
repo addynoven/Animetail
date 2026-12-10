@@ -28,6 +28,7 @@
 | T-14 | Combined Recents feed/tab option (`G14`) | Navigation · Power-user | J2K | Off (Settings toggle) | ✅ In use (6 h daily use, 2026-12-08) |
 | T-15 | Fast-scroll thumb on Browse lists/grids (`G21`) | Browse · Power-user | Komikku | Off (Settings toggle) | ✅ In use (6 h daily use, 2026-12-08) |
 | T-16 | Novel plugin stores screen (add/remove LNReader repos, browse + install per store) | Browse · Novels | Custom | Always on | 🚧 Built 2026-12-10, compiles; needs device test (add/remove store, install/update/uninstall, migration of old repo URL) |
+| T-17 | Related titles: provider chain + AniList watch order & recommendations (anime, phases 1+2) | Entry · Discovery | Custom | On (Settings > Browse toggles + "Use AniList for related titles") | 🚧 Built 2026-12-10, compiles, unit tests pass; needs device test. Manga/novels (phase 3), folding the keyword rows (phase 4), new-spin-off badge (phase 5) not built, see `docs/related-and-recommendations-design.md` |
 
 ### Fork Audit Notes (G1–G21)
 - **Already in Animetail (no work needed):** `G4` Smart background (`ReaderTheme.AUTOMATIC`), `G8-A` Source-scraped Related strip (`RelatedMangasRow` / `RelatedAnimesScreen`), `G9` Docked Read/Resume FAB (`SmallExtendedFloatingActionButton`).

@@ -86,3 +86,23 @@ Sources and Extensions). Stores and Live playlists are managed in Settings → B
 "Live TV playlists" row reuses `LiveSourcesScreen`). Live tab: `All | Favorites | Recent` views, "more"
 menu instead of the gear. Library sub-tab labels moved to `i18n-tail`. Plan and before/after map:
 `docs/ui-cleanup-plan.md`. No feature removed.
+
+## T-17 — Related titles: provider chain, AniList watch order (anime, 2026-12-10)
+
+Phases 1 and 2 of `docs/related-and-recommendations-design.md`, with the owner decisions of its
+section 11. Built, compiles, unit tests pass, **not yet tested on a device**.
+
+| | |
+|---|---|
+| What | The anime entry shows one **Watch order** row (prequels, "You are here", sequels), a chip for the side stories and one **Recommendations** row, at the end of the expanded description. |
+| Merge | The extension's own relations come first and open in the source. AniList fills the gaps: when an AniList title matches a source entry by title, the source entry takes its place in the order. |
+| Side stories | Collapsed, but the chip is always visible: "+3 side stories / spin-offs" (tap to expand). Prequel/sequel edges off the main line (a movie next to the next season) land there too. |
+| Providers | `RelatedProvider` interface (`resolve` the entry to the provider's id, `fetch` order + recommendations) and `RelatedProviderChain`: providers are asked in order until both sections are filled. Only AniList exists. MAL (Jikan), Kitsu, MangaUpdates, Comick, ANN plug in by implementing the interface and adding it to `SyncAnimeRelatedTitles.providers()`. Keyword search stays the old rows, the last safety net (folded in phase 4). |
+| AniList matching | The entry's AniList tracker id when it has one, else a title search with a strict match (`TitleMatcher`: normalized equality or very high similarity, season/part numbers must agree, threshold 0.92). The id, or "no match", is cached (no match retried after 30 days). Wrong match is worse than none. |
+| Order walk | `FranchiseOrder`: follows PREQUEL back and SEQUEL forward (TV before movies/OVAs when there are several), at most 12 AniList requests, collects every other relation as a side story. Cached 7 days. |
+| When | Fetched lazily the first time the description is expanded, then cached. Cached data shows immediately. Failures are silent and never cached. |
+| Settings | Settings > Browse keeps Relations (= Watch order) and Recommendations. New: "Use AniList for related titles" (default on). Adult AniList titles follow the NSFW content-warning setting. |
+| Storage | Anime DB migration 149: `anime_related_ids` (resolved ids), `anime_related_titles` (cached order + recommendations), `anime_related_fetch` (TTL). The manga DB has no tables yet (phase 3). |
+| Tap | A source entry opens as before. An AniList-only title opens a global anime search for its title. |
+| Code | `domain/.../related/` (models, `RelatedProvider`, chain, `TitleMatcher`, `FranchiseOrder`, `WatchOrder`), `app/.../data/related/AnilistRelatedProvider.kt`, `app/.../domain/related/SyncAnimeRelatedTitles.kt`, `RelatedTitlesSection.kt`. The old `RelatedAnimeRows` is no longer used by the entry screen. |
+| Not yet | Manga/novels (phase 3), single keyword fallback + toolbar button (phase 4), new-spin-off badge (phase 5), other providers. |

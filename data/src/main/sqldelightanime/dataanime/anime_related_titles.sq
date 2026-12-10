@@ -1,0 +1,68 @@
+CREATE TABLE anime_related_ids(
+    anime_id INTEGER NOT NULL,
+    provider_id TEXT NOT NULL,
+    external_id TEXT,
+    resolved_at INTEGER NOT NULL,
+    PRIMARY KEY(anime_id, provider_id),
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+
+CREATE TABLE anime_related_titles(
+    anime_id INTEGER NOT NULL,
+    section TEXT NOT NULL,
+    sort_order INTEGER NOT NULL,
+    provider_id TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    cover_url TEXT,
+    format TEXT,
+    year INTEGER,
+    score INTEGER,
+    is_adult INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    PRIMARY KEY(anime_id, section, sort_order),
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+
+CREATE TABLE anime_related_fetch(
+    anime_id INTEGER NOT NULL PRIMARY KEY,
+    fetched_at INTEGER NOT NULL,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+
+getResolvedId:
+SELECT external_id, resolved_at
+FROM anime_related_ids
+WHERE anime_id = :animeId AND provider_id = :providerId;
+
+putResolvedId:
+INSERT OR REPLACE INTO anime_related_ids(anime_id, provider_id, external_id, resolved_at)
+VALUES (:animeId, :providerId, :externalId, :resolvedAt);
+
+getFetchedAt:
+SELECT fetched_at
+FROM anime_related_fetch
+WHERE anime_id = :animeId;
+
+putFetchedAt:
+INSERT OR REPLACE INTO anime_related_fetch(anime_id, fetched_at)
+VALUES (:animeId, :fetchedAt);
+
+getTitles:
+SELECT section, provider_id, external_id, title, cover_url, format, year, score, is_adult, kind
+FROM anime_related_titles
+WHERE anime_id = :animeId
+ORDER BY section ASC, sort_order ASC;
+
+insertTitle:
+INSERT OR REPLACE INTO anime_related_titles(
+    anime_id, section, sort_order, provider_id, external_id, title, cover_url, format, year, score, is_adult, kind
+)
+VALUES (:animeId, :section, :sortOrder, :providerId, :externalId, :title, :coverUrl, :format, :year, :score, :isAdult, :kind);
+
+deleteTitles:
+DELETE FROM anime_related_titles
+WHERE anime_id = :animeId;

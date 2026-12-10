@@ -52,6 +52,7 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +94,8 @@ import mihon.app.di.appGraph
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeRelationGroup
 import tachiyomi.domain.library.model.LibraryDisplayMode
+import tachiyomi.domain.related.model.RelatedMedia
+import tachiyomi.domain.related.model.RelatedTitles
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
@@ -287,12 +290,17 @@ fun ExpandableAnimeDescription(
     onRelatedClick: (Anime) -> Unit,
     onRelatedLongClick: (Anime) -> Unit,
     relatedDisplayMode: LibraryDisplayMode,
+    relatedTitles: RelatedTitles,
+    onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onFirstExpanded: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
         val (expanded, onExpanded) = rememberSaveable {
             mutableStateOf(defaultExpandState)
         }
+        // The AniList order is fetched the first time the description is open, not on every entry open.
+        LaunchedEffect(expanded) { if (expanded) onFirstExpanded() }
         val desc =
             description.takeIf { !it.isNullOrBlank() } ?: stringResource(
                 MR.strings.description_placeholder,
@@ -312,6 +320,8 @@ fun ExpandableAnimeDescription(
             onRelatedClick = onRelatedClick,
             onRelatedLongClick = onRelatedLongClick,
             relatedDisplayMode = relatedDisplayMode,
+            relatedTitles = relatedTitles,
+            onRelatedMediaClick = onRelatedMediaClick,
             modifier = Modifier
                 .padding(top = 8.dp)
                 .padding(horizontal = 16.dp)
@@ -681,6 +691,8 @@ private fun AnimeSummary(
     onRelatedClick: (Anime) -> Unit,
     onRelatedLongClick: (Anime) -> Unit,
     relatedDisplayMode: LibraryDisplayMode,
+    relatedTitles: RelatedTitles,
+    onRelatedMediaClick: (RelatedMedia) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val animProgress by animateFloatAsState(if (expanded) 1f else 0f)
@@ -728,14 +740,13 @@ private fun AnimeSummary(
             },
             {
                 Column {
-                    if (relations.isNotEmpty()) {
-                        RelatedAnimeRows(
-                            relations = relations,
-                            onRelatedClick = onRelatedClick,
-                            onRelatedLongClick = onRelatedLongClick,
-                            displayMode = relatedDisplayMode,
-                        )
-                    }
+                    RelatedTitlesSection(
+                        relations = relations,
+                        titles = relatedTitles,
+                        onRelatedClick = onRelatedClick,
+                        onRelatedLongClick = onRelatedLongClick,
+                        onRelatedMediaClick = onRelatedMediaClick,
+                    )
                 }
             },
             {

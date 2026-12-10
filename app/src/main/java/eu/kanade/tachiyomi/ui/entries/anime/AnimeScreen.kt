@@ -328,6 +328,8 @@ private fun AnimeDetailContent(
             navigator.push(GlobalAnimeSearchRoute(relatedAnime.title))
         },
         relatedAnimeDisplayMode = viewModel.relatedAnimeDisplayMode,
+        onRelatedMediaClick = { media -> navigator.push(GlobalAnimeSearchRoute(media.title)) },
+        onRelatedDescriptionExpanded = viewModel::loadRelatedTitles,
         // KMK -->
         getAnimeState = { viewModel.getManga(initialManga = it) },
         onRelatedAnimesScreenClick = {

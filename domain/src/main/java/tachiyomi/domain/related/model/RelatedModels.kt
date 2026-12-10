@@ -1,0 +1,72 @@
+package tachiyomi.domain.related.model
+
+enum class RelatedEntryType { ANIME, MANGA, NOVEL }
+
+/** How a related title relates to the entry that is open. */
+enum class RelatedKind {
+    /** The open entry itself, the "you are here" marker inside the order. */
+    CURRENT,
+    PREQUEL,
+    SEQUEL,
+    PARENT,
+    SIDE_STORY,
+    SPIN_OFF,
+    ALTERNATIVE,
+    ADAPTATION,
+    SUMMARY,
+    OTHER,
+    RECOMMENDATION,
+}
+
+/** A title that comes from a [tachiyomi.domain.related.service.RelatedProvider], not from the user's sources. */
+data class RelatedMedia(
+    val providerId: String,
+    val externalId: String,
+    val title: String,
+    val coverUrl: String? = null,
+    val format: String? = null,
+    val year: Int? = null,
+    /** 0 to 100. */
+    val score: Int? = null,
+    val isAdult: Boolean = false,
+    val kind: RelatedKind,
+    /** Other names of the title. Used for matching only, never stored. */
+    val synonyms: List<String> = emptyList(),
+)
+
+/**
+ * What the providers know about one entry.
+ *
+ * @property chain The main line in reading order: prequels, [RelatedKind.CURRENT], sequels.
+ * @property sideStories Everything else that belongs to the franchise (side stories, spin-offs,
+ * alternatives, summaries...). The UI collapses these but must always show how many there are.
+ */
+data class RelatedTitles(
+    val chain: List<RelatedMedia> = emptyList(),
+    val sideStories: List<RelatedMedia> = emptyList(),
+    val recommendations: List<RelatedMedia> = emptyList(),
+) {
+    /** A chain that only holds the entry itself says nothing about the order. */
+    val hasOrder: Boolean
+        get() = chain.any { it.kind != RelatedKind.CURRENT } || sideStories.isNotEmpty()
+
+    val isEmpty: Boolean
+        get() = !hasOrder && recommendations.isEmpty()
+
+    companion object {
+        val EMPTY = RelatedTitles()
+    }
+}
+
+/** What a provider needs to find an entry. */
+data class RelatedQuery(
+    val entryId: Long,
+    val type: RelatedEntryType,
+    val title: String,
+    val alternativeTitles: List<String> = emptyList(),
+    /** Remote ids the user's trackers already hold, keyed by provider id. Exact, so preferred over searching. */
+    val trackerIds: Map<String, String> = emptyMap(),
+) {
+    val allTitles: List<String>
+        get() = (listOf(title) + alternativeTitles).filter { it.isNotBlank() }.distinct()
+}

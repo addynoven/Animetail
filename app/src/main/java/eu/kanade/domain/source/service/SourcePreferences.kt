@@ -142,6 +142,9 @@ class SourcePreferences(
     val sourceRelations = preferenceStore.getBoolean("source_relations", true)
 
     val sourceRecommendations = preferenceStore.getBoolean("source_recommendations", true)
+
+    /** Fill the watch order and recommendations from AniList (after the extension's own). */
+    val relatedUseAnilist = preferenceStore.getBoolean("related_use_anilist", true)
     // KMK <--
 
     val migrationAnimeSources: Preference<List<Long>> = preferenceStore.getLongArray(

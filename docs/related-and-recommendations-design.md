@@ -1,6 +1,6 @@
 # Related titles, watch order and recommendations: design
 
-Status: design only, nothing built. Date: 2026-12-10. Read `docs/RULES.md` first.
+Status: phases 1 and 2 built 2026-12-10 (see `docs/feature-decisions.md` T-17), the rest is design only. Date: 2026-12-10. Read `docs/RULES.md` first.
 
 ## 1. Goal
 
