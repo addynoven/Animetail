@@ -53,6 +53,7 @@ import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.ui.home.ShowBottomNavEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.library.requestSecretCategoryUnlock
+import eu.kanade.tachiyomi.ui.live.LiveTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
@@ -62,6 +63,7 @@ import mihon.core.navigation.AnimeMigrationConfigRoute
 import mihon.core.navigation.AnimeRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalAnimeSearchRoute
+import mihon.core.navigation.LiveSourcesRoute
 import mihon.core.navigation.LocalNavigator
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
@@ -296,18 +298,10 @@ fun AnimeLibraryTab() {
                             },
                         ) { state.getAnimelibItemsByPage(it) }
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(bodyPadding),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "Live TV & Streams (IPTV) coming next",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        LiveTab(
+                            contentPadding = bodyPadding,
+                            onOpenSources = { navigator.push(LiveSourcesRoute) },
+                        )
                     }
                 }
             }

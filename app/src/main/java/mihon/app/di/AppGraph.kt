@@ -277,6 +277,8 @@ interface AppGraph : ViewModelGraph {
     val basePreferences: BasePreferences
     val uiPreferences: UiPreferences
     val exhPreferences: exh.source.ExhPreferences
+    val liveSourceStore: eu.kanade.tachiyomi.live.LiveSourceStore
+    val liveRepository: eu.kanade.tachiyomi.live.LiveRepository
     val lnReaderPluginStore: eu.kanade.tachiyomi.source.novel.LnReaderPluginStore
     val readerPreferences: ReaderPreferences
     val playerPreferences: PlayerPreferences

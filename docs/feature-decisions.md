@@ -50,6 +50,19 @@ Verdicts below are the user's, not inferred.
 
 ---
 
+## Shipped: Live TV / IPTV (P-01), 2026-12-10
+
+Design: `docs/iptv-live-design.md`. Phases 1 and 2 are in `custom`; **not yet device-tested**.
+
+| What | Decision |
+|---|---|
+| Where | Watch → **Live** sub-tab (`ui/live/LiveTab.kt`); sources screen from its toolbar (`LiveSourcesRoute`). Own `live` package, not an anime source. |
+| Seeds | iptv-org *All channels* **enabled**; Free-TV/IPTV seeded **disabled**. Seeds can be disabled and restored, not deleted. Nothing is fetched until Live is opened. |
+| User sources | Add M3U URL (optional user agent) or local M3U file; enable, refresh, remove. |
+| List | Search, category and country filters, favorites, recently watched (last 20), long-press for alternate streams / copy URL. |
+| Playback | Existing `NetworkStreamRequest` path (mpv), with referer / user-agent headers from `#EXTVLCOPT`. |
+| Not yet | Xtream Codes (phase 3), EPG, cast, channel zapping, auto-failover, `isLive` player controls, backup of sources. |
+
 ## Answers to the open questions
 
 **"Other ways of doing fast browsing?"**

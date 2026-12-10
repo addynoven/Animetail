@@ -449,6 +449,44 @@
     <string name="pref_show_chapter_timestamp">Show chapter timestamps</string>
     <string name="pref_show_chapter_timestamp_summary">Show the release date/time on the chapter list. Disable this when an extension reports unreliable data</string>
     <!-- Network Stream -->
+    <!-- Live TV / IPTV -->
+    <string name="live_search">Search channels</string>
+    <string name="live_category">Category</string>
+    <string name="live_country">Country</string>
+    <string name="live_all">All</string>
+    <string name="live_favorites">Favorites</string>
+    <string name="live_recent">Recently watched</string>
+    <string name="live_all_channels">All channels</string>
+    <string name="live_no_results">No channels match</string>
+    <string name="live_no_sources">No playlist is enabled. Add or enable one to see channels.</string>
+    <string name="live_manage_sources">Live sources</string>
+    <string name="live_refresh">Refresh</string>
+    <string name="live_add_source">Add source</string>
+    <string name="live_source_name">Name</string>
+    <string name="live_source_url">Playlist URL (M3U)</string>
+    <string name="live_source_user_agent">User agent (optional)</string>
+    <string name="live_add_from_url">From URL</string>
+    <string name="live_add_from_file">From file</string>
+    <string name="live_pick_file">Choose M3U file</string>
+    <string name="live_file_selected">File selected</string>
+    <string name="live_invalid_url">Enter a valid http(s) URL</string>
+    <string name="live_remove">Remove</string>
+    <string name="live_reset_defaults">Restore default sources</string>
+    <string name="live_never_updated">Not loaded yet</string>
+    <string name="live_source_summary">%1$d channels, updated %2$s</string>
+    <string name="live_source_default">Default</string>
+    <string name="live_source_file">File</string>
+    <string name="live_drm_unsupported">Protected stream, can\'t be played</string>
+    <string name="live_alternate_stream">Play backup stream %1$d</string>
+    <string name="live_copy_url">Copy stream URL</string>
+    <string name="live_url_copied">Stream URL copied</string>
+    <string name="live_add_favorite">Add to favorites</string>
+    <string name="live_remove_favorite">Remove from favorites</string>
+    <string name="live_clear_recent">Clear recent</string>
+    <string name="live_streams_count">%1$d streams</string>
+    <string name="live_sources_hint">Playlists are only links. This app ships no streams, you choose what to add.</string>
+    <string name="live_refresh_failed">Could not load: %1$s</string>
+
     <string name="network_stream">Network stream</string>
     <string name="network_stream_summary">Play a direct link inside the built-in player</string>
     <string name="network_stream_url_label">Stream URL</string>

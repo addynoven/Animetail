@@ -86,6 +86,7 @@ import eu.kanade.tachiyomi.ui.history.HistoriesTab
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
+import eu.kanade.tachiyomi.ui.live.LiveSourcesScreen
 import eu.kanade.tachiyomi.ui.more.NetworkStreamScreen
 import eu.kanade.tachiyomi.ui.more.NewUpdateScreen
 import eu.kanade.tachiyomi.ui.more.OnboardingScreen
@@ -297,6 +298,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<NetworkStreamRoute> {
         NetworkStreamScreen()
+    }
+    entry<LiveSourcesRoute> {
+        LiveSourcesScreen()
     }
     entry<NewUpdateRoute>(metadata = TwoPaneSettingsScene.fullScreen()) { route ->
         NewUpdateScreen(

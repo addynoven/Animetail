@@ -41,6 +41,9 @@ data class RecommendsRoute(
 data object NetworkStreamRoute : NavKey
 
 @Serializable
+data object LiveSourcesRoute : NavKey
+
+@Serializable
 data class NewUpdateRoute(
     val versionName: String,
     val changelogInfo: String,
