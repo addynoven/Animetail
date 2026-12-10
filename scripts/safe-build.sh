@@ -7,7 +7,7 @@
 # Usage: scripts/safe-build.sh :app:assembleDebug [more gradle args]
 set -euo pipefail
 export JAVA_HOME="${JAVA_HOME:-/opt/android-studio/jbr}"
-LOCK=/tmp/animetail-gradle.lock
+LOCK=/tmp/safe-gradle.lock   # shared with ~/.local/bin/safe-gradle so every build on this PC is serialized
 MIN_AVAIL_MB=4500
 
 avail_mb() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }

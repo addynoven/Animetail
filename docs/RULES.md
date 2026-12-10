@@ -46,7 +46,7 @@ Package `com.dark.animetailv2`. Architecture and build commands are in `CLAUDE.m
 12. Update `docs/feature-decisions.md` and `todo.md` when shipping a feature.
 13. **This PC is a live production server and must never go down, sleep or thrash.**
     Never run `./gradlew` directly, and never run more than one build at a time.
-    Use `scripts/safe-build.sh <tasks>` for every build, test or lint run. It takes a
+    Use `scripts/safe-build.sh <tasks>` (or the system-wide `safe-gradle <tasks>`, same lock) for every build, test or lint run. It takes a
     machine-wide lock (a second build waits), runs with no daemon, a 3 GB heap cap, low CPU
     and IO priority, and refuses to start when less than ~4.5 GB RAM is available.
     Batch work and build once. Do not start parallel workers that each build. If a build is
