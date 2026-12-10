@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.source.novel
 
+import android.content.Context
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.Page
@@ -12,6 +13,7 @@ import tachiyomi.core.common.util.lang.withIOContext
 
 class LnReaderNovelSource(
     val plugin: InstalledLnReaderPlugin,
+    private val context: Context,
 ) : HttpSource(), NovelSource {
 
     override val id: Long = sourceIdFor(plugin.id)
@@ -24,7 +26,7 @@ class LnReaderNovelSource(
 
     override val supportsLatest: Boolean = true
 
-    private val runner by lazy { LnReaderQuickJsRunner(client) }
+    private val runner by lazy { LnReaderWebViewRunner(context, client) }
 
     override suspend fun getPopularManga(page: Int): MangasPage = withIOContext {
         val items = runner.popularNovels(plugin.script, page)

@@ -156,7 +156,7 @@ class LnReaderQuickJsRunner(
     }
 
     companion object {
-        private val SHIM_JS = """
+        internal val SHIM_JS = """
             if (typeof URLSearchParams === 'undefined') {
                 globalThis.URLSearchParams = function(init) {
                     this._pairs = [];

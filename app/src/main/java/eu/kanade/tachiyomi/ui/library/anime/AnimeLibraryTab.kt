@@ -1,22 +1,37 @@
 package eu.kanade.tachiyomi.ui.library.anime
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
@@ -219,42 +234,82 @@ fun AnimeLibraryTab() {
             // A new pager for the library with or without the secret categories, opened on the page the
             // view model picked for it
             else -> key(state.secretCategoriesShown) {
-                AnimeLibraryContent(
-                    categories = state.categories,
-                    searchQuery = state.searchQuery,
-                    selection = state.selection,
-                    contentPadding = contentPadding,
-                    currentPage = { viewModel.activeCategoryIndex },
-                    hasActiveFilters = state.hasActiveFilters,
-                    showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
-                    onChangeCurrentPage = { viewModel.activeCategoryIndex = it },
-                    onAnimeClicked = { navigator.push(AnimeRoute(it)) },
-                    onContinueWatchingClicked = { it: LibraryAnime ->
-                        scope.launchIO {
-                            val episode = viewModel.getNextUnseenEpisode(it.anime)
-                            if (episode != null) openEpisode(episode)
+                var watchModeTab by rememberSaveable { mutableIntStateOf(0) }
+                val watchTabs = listOf("On Demand", "Live")
+                val layoutDirection = LocalLayoutDirection.current
+                val bodyPadding = PaddingValues(
+                    start = contentPadding.calculateStartPadding(layoutDirection),
+                    end = contentPadding.calculateEndPadding(layoutDirection),
+                    bottom = contentPadding.calculateBottomPadding(),
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = contentPadding.calculateTopPadding()),
+                ) {
+                    SecondaryTabRow(selectedTabIndex = watchModeTab) {
+                        watchTabs.forEachIndexed { index, label ->
+                            Tab(
+                                selected = watchModeTab == index,
+                                onClick = { watchModeTab = index },
+                                text = { Text(label) },
+                            )
                         }
-                        Unit
-                    }.takeIf { state.showAnimeContinueButton },
-                    onToggleSelection = viewModel::toggleSelection,
-                    onToggleRangeSelection = {
-                        viewModel.toggleRangeSelection(it)
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    },
-                    onRefresh = onClickRefresh,
-                    onGlobalSearchClicked = {
-                        navigator.push(
-                            GlobalAnimeSearchRoute(viewModel.state.value.searchQuery ?: ""),
-                        )
-                    },
-                    getNumberOfAnimeForCategory = { state.getAnimeCountForCategory(it) },
-                    getDisplayMode = { viewModel.getDisplayMode() },
-                    getColumnsForOrientation = {
-                        viewModel.getColumnsPreferenceForCurrentOrientation(
-                            it,
-                        )
-                    },
-                ) { state.getAnimelibItemsByPage(it) }
+                    }
+
+                    if (watchModeTab == 0) {
+                        AnimeLibraryContent(
+                            categories = state.categories,
+                            searchQuery = state.searchQuery,
+                            selection = state.selection,
+                            contentPadding = bodyPadding,
+                            currentPage = { viewModel.activeCategoryIndex },
+                            hasActiveFilters = state.hasActiveFilters,
+                            showPageTabs = state.showCategoryTabs || !state.searchQuery.isNullOrEmpty(),
+                            onChangeCurrentPage = { viewModel.activeCategoryIndex = it },
+                            onAnimeClicked = { navigator.push(AnimeRoute(it)) },
+                            onContinueWatchingClicked = { it: LibraryAnime ->
+                                scope.launchIO {
+                                    val episode = viewModel.getNextUnseenEpisode(it.anime)
+                                    if (episode != null) openEpisode(episode)
+                                }
+                                Unit
+                            }.takeIf { state.showAnimeContinueButton },
+                            onToggleSelection = viewModel::toggleSelection,
+                            onToggleRangeSelection = {
+                                viewModel.toggleRangeSelection(it)
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            onRefresh = onClickRefresh,
+                            onGlobalSearchClicked = {
+                                navigator.push(
+                                    GlobalAnimeSearchRoute(viewModel.state.value.searchQuery ?: ""),
+                                )
+                            },
+                            getNumberOfAnimeForCategory = { state.getAnimeCountForCategory(it) },
+                            getDisplayMode = { viewModel.getDisplayMode() },
+                            getColumnsForOrientation = {
+                                viewModel.getColumnsPreferenceForCurrentOrientation(
+                                    it,
+                                )
+                            },
+                        ) { state.getAnimelibItemsByPage(it) }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(bodyPadding),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Live TV & Streams (IPTV) coming next",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.source.manga
 
+import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -35,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class AndroidMangaSourceManager(
+    private val context: Context,
     private val extensionManager: MangaExtensionManager,
     private val sourceRepository: MangaStubSourceRepository,
     private val localSource: LocalMangaSource,
@@ -83,7 +85,7 @@ class AndroidMangaSourceManager(
                 novelPlugins
                     .filter { it.enabled }
                     .forEach { plugin ->
-                        val novelSource = LnReaderNovelSource(plugin)
+                        val novelSource = LnReaderNovelSource(plugin, context)
                         mutableMap[novelSource.id] = novelSource
                         registerStubSource(StubMangaSource.from(novelSource))
                     }
