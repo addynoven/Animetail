@@ -2,20 +2,17 @@ package tachiyomi.domain.browse
 
 import kotlinx.serialization.Serializable
 
-/** One title in a Browse row or result list, the same shape whichever provider answered. */
+/** One title in a Browse row or result list. It always opens in the source it came from ([sourceKey]). */
 @Serializable
 data class BrowseTitle(
-    /** Unique, provider-scoped key, such as `md:<uuid>` or `al:<id>`. */
+    /** Unique key: the source and the url inside it. */
     val id: String,
     val title: String,
     val coverUrl: String,
-    /** Latest chapter or a rank, shown under the title. */
-    val subtitle: String = "",
-    val status: String? = null,
-    /** Set when the title is a MangaDex title, so it can be opened by exact id. */
-    val mangadexId: String? = null,
-    /** Which service the data came from (`mangadex`, `anilist`). */
-    val origin: String,
+    /** Id of the default-source entry (`mangafire`, ...) this title was listed by. */
+    val sourceKey: String,
+    /** The title's url inside that source, as the extension gave it. */
+    val url: String,
 )
 
 @Serializable
@@ -24,10 +21,16 @@ data class BrowseRow(val key: String, val title: String, val titles: List<Browse
 @Serializable
 data class BrowsePage(val titles: List<BrowseTitle>, val hasNext: Boolean)
 
-/** A discovery service. Both functions may throw; a throw counts as a failure of the provider. */
-interface BrowseProvider {
+/** A source (an installed extension) that Browse can list. Every function may throw; a throw means the source failed. */
+interface BrowseSource {
     val id: String
-    suspend fun homeRows(): List<BrowseRow>
+    suspend fun popular(page: Int = 1): BrowsePage
+
+    /** Null when the source has no "latest" list. */
+    suspend fun latest(): BrowsePage?
+
+    /** Titles of this year/season built from the source's own filters, null when it has no usable filter. */
+    suspend fun seasonal(): BrowsePage?
     suspend fun search(query: String, page: Int): BrowsePage
 }
 
@@ -38,11 +41,5 @@ interface BrowseCache {
     suspend fun put(key: String, json: String, storedAt: Long)
 }
 
-/**
- * @property origin the provider that answered, or `cache` for saved data
- * @property stale the data is past its time to live (a refresh is on its way or failed)
- * @property offline every provider failed, these are the last saved results
- */
-data class BrowseResult<T>(val value: T, val origin: String, val stale: Boolean = false, val offline: Boolean = false)
-
-class BrowseUnavailableException : Exception("No provider answered and nothing is saved")
+/** Every source failed. */
+class BrowseUnavailableException : Exception("No source answered")

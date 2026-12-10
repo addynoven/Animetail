@@ -42,7 +42,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.tachiyomi.ui.history.manga.MangaHistoryViewModel
 import eu.kanade.tachiyomi.ui.history.manga.mangaHistoryTab
-import eu.kanade.tachiyomi.ui.simple.neko.dex.DexTitle
 import eu.kanade.tachiyomi.ui.updates.manga.mangaUpdatesTab
 import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator

@@ -2,7 +2,7 @@
  * Adapted from Neko (https://github.com/nekomangaorg/Neko), Apache License 2.0:
  * org.nekomanga.presentation.screens.browse.BrowseHomePage and BrowseScreen (rows of covers under a tappable
  * title, a random entry, a floating "Home page | Search" pill), and org.nekomanga.presentation.components.ButtonGroup.
- * Rewritten on this app's models: rows come from MangaDexApi, a tap opens this app's own entry for the title.
+ * Rewritten on this app's models: rows come from the installed source extensions, a tap opens this app's own entry for the title in the same source.
  */
 package eu.kanade.tachiyomi.ui.simple.neko
 
@@ -77,17 +77,12 @@ fun NekoBrowseTab() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val noSource = stringResource(TLMR.strings.neko_no_mangadex)
-    val openedFromOther = stringResource(TLMR.strings.neko_opened_from_other)
 
     val open: (BrowseTitle) -> Unit = { title ->
         scope.launch {
-            val id = viewModel.localMangaId(title)
+            // The entry is made in the source the title was listed by; no other source is tried
+            val id = viewModel.open(title)
             if (id != null) {
-                // Opened after the check, so Back never lands on an empty entry
-                viewModel.state.value.fallbackNotice?.let {
-                    Toast.makeText(context, openedFromOther.replace("%1\$s", it), Toast.LENGTH_LONG).show()
-                    viewModel.dismissFallbackNotice()
-                }
                 navigator.push(MangaRoute(id, true))
             } else {
                 Toast.makeText(context, noSource, Toast.LENGTH_LONG).show()
@@ -116,9 +111,7 @@ fun NekoBrowseTab() {
                 else -> NekoBrowseHome(
                     rows = state.rows,
                     onOpen = open,
-                    onRandom = {
-                        scope.launch { viewModel.random()?.let(open) }
-                    },
+                    headersFor = viewModel::coverHeaders,
                 )
             }
 
@@ -130,14 +123,13 @@ fun NekoBrowseTab() {
                 onSearch = viewModel::search,
                 onLoadMore = viewModel::loadMore,
                 onOpen = open,
+                headersFor = viewModel::coverHeaders,
             )
         }
 
         // Friendly state while the default sources install, or why they could not
         val banner = when {
-            state.searchingOtherSource -> stringResource(TLMR.strings.neko_looking_other_source)
-            state.waitingForSource || sources.working -> stringResource(TLMR.strings.neko_setting_up)
-            state.offline && state.page == NekoBrowsePage.HOME -> stringResource(TLMR.strings.neko_offline_cached)
+            sources.working -> stringResource(TLMR.strings.neko_setting_up)
             sources.error != null -> sources.error
             else -> null
         }
@@ -152,7 +144,7 @@ fun NekoBrowseTab() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(banner, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                if (!sources.working && !state.waitingForSource) {
+                if (!sources.working) {
                     androidx.compose.material3.TextButton(onClick = viewModel::retrySources) {
                         Text(stringResource(TLMR.strings.neko_retry))
                     }
@@ -177,24 +169,33 @@ fun NekoBrowseTab() {
 }
 
 @Composable
-private fun NekoBrowseHome(rows: List<BrowseRow>, onOpen: (BrowseTitle) -> Unit, onRandom: () -> Unit) {
+private fun NekoBrowseHome(
+    rows: List<BrowseRow>,
+    onOpen: (BrowseTitle) -> Unit,
+    headersFor: (String) -> Map<String, String>,
+) {
     val config = LocalConfiguration.current
     val coverSize = remember(config) { (maxOf(config.screenHeightDp, config.screenWidthDp) / 5).dp }
     val header = MaterialTheme.colorScheme.primary
 
     LazyColumn(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 72.dp)) {
         items(rows, key = { it.key }) { row ->
-            NekoRowHeader(row.title, header, onClick = null)
+            val rowTitle = when (row.key) {
+                "popular" -> stringResource(TLMR.strings.neko_row_popular)
+                "latest" -> stringResource(TLMR.strings.neko_row_latest)
+                "seasonal" -> stringResource(TLMR.strings.neko_row_seasonal)
+                else -> row.title
+            }
+            NekoRowHeader(rowTitle, header, onClick = null)
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
                 items(row.titles, key = { it.id }) { title ->
-                    NekoCoverCard(title, coverSize, onClick = { onOpen(title) })
+                    NekoCoverCard(title, coverSize, headersFor(title.sourceKey), onClick = { onOpen(title) })
                 }
             }
         }
-        item { NekoRowHeader(stringResource(TLMR.strings.neko_random), header, onClick = onRandom) }
     }
 }
 
@@ -221,7 +222,12 @@ private fun NekoRowHeader(text: String, color: androidx.compose.ui.graphics.Colo
 }
 
 @Composable
-internal fun NekoCoverCard(title: BrowseTitle, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+internal fun NekoCoverCard(
+    title: BrowseTitle,
+    size: androidx.compose.ui.unit.Dp,
+    headers: Map<String, String>,
+    onClick: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .width(size)
@@ -229,12 +235,12 @@ internal fun NekoCoverCard(title: BrowseTitle, size: androidx.compose.ui.unit.Dp
             .clickable(onClick = onClick),
     ) {
         AsyncImage(
-            // uploads.mangadex.org sends browser-like User-Agents (the app default) to an anti-bot challenge
-            // instead of the image, so the cover request carries a plain app User-Agent
+            // The source's own request headers (user agent, referer): MangaDex answers browser-like user agents
+            // with an anti-bot page, and the manga sites check the referer on covers
             model = coil3.request.ImageRequest.Builder(LocalContext.current)
                 .data(title.coverUrl.ifBlank { null })
                 .httpHeaders(
-                    coil3.network.NetworkHeaders.Builder().set("User-Agent", "Animetail/1.0 (Android)").build(),
+                    coil3.network.NetworkHeaders.Builder().apply { headers.forEach { (k, v) -> set(k, v) } }.build(),
                 )
                 .build(),
             contentDescription = null,
@@ -251,15 +257,6 @@ internal fun NekoCoverCard(title: BrowseTitle, size: androidx.compose.ui.unit.Dp
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
         )
-        if (title.subtitle.isNotBlank()) {
-            Text(
-                text = title.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 4.dp),
-            )
-        }
     }
 }
 
@@ -272,6 +269,7 @@ private fun NekoBrowseSearch(
     onSearch: (String) -> Unit,
     onLoadMore: () -> Unit,
     onOpen: (BrowseTitle) -> Unit,
+    headersFor: (String) -> Map<String, String>,
 ) {
     var text by rememberSaveable { mutableStateOf(query) }
     Column(Modifier.fillMaxSize()) {
@@ -304,7 +302,7 @@ private fun NekoBrowseSearch(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(results, key = { it.id }) { title ->
-                    NekoCoverCard(title, size = 120.dp, onClick = { onOpen(title) })
+                    NekoCoverCard(title, size = 120.dp, headers = headersFor(title.sourceKey), onClick = { onOpen(title) })
                 }
             }
         }

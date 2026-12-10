@@ -66,6 +66,8 @@ Deviations: Advanced does not install defaults. Novels "no install" was read as 
 
 ### 0.4 Simple manga screens in the Neko style (2026-12-11, batch 4)
 
+_Browse data source: superseded by 0.5 (rows now come from the installed extensions, not the MangaDex API)._
+
 Scope: only manga. When Simple is on and Manga is ticked, the bar is **Library / Feed / Browse** (no More tab). If Anime or Novels are ticked too, one extra tab "Anime & novels" shows the existing Simple library (Watch, Read, Recent). Without Manga ticked the old Simple shell (Home / Library / More) is unchanged. Advanced is untouched: only an optional, default-null parameter was added to the shared manga entry screen.
 
 Where things are (all under `ui/simple/neko/` unless noted; each file carries a Neko attribution header and the `NOTICE` lists them):
@@ -91,25 +93,17 @@ Wiring fixes (2026-12-11): MangaDex answers browser-like User-Agents (the app's 
 
 Not verified: nothing was run on a device or emulator, only `:app:compileDebugKotlin`.
 
-### 0.5 Discovery chain, cache and reading fallback (2026-12-11)
+### 0.5 Browse = read source (2026-12-11, replaces the earlier provider chain and title resolver)
 
-Discovery (`tachiyomi.domain.browse.BrowseChain`, providers in `ui/simple/neko/dex/BrowseProviders.kt`): MangaDex first, then AniList (GraphQL: trending, popular, recently updated, recently added, search; covers and status), all normalized to `BrowseTitle` (id, title, cover, subtitle, status, mangadexId, origin). AniList is skipped when the related-titles switch "use AniList" is off. Reused from the related-titles engine: `ProviderCircuitBreaker` (the app-wide instance, 3 failures then 10 min), the AniList rate limit (80/min) and timeouts. **Deviation:** `RelatedProviderChain` itself was not reused, it is built around "resolve an id, then fetch relations" and does not fit lists and search; only its breaker, limits and switches are shared. Kitsu and Jikan were left out (not cheap: different list models), the chain takes any `BrowseProvider`, so adding them is one class.
+The earlier design (MangaDex API rows + AniList chain, `TitleResolver` matching titles across extensions, per-title chapter check, dead-marks table, zero-chapter filters) is superseded and deleted: it needed a lot of moving parts, and MangaDex does not have every manga.
 
-Cache: every non-empty answer is saved as a small file in the cache folder (home rows 6 h, search 15 min). A fresh saved answer is returned with no request, a stale one is returned first and refreshed (stale while revalidate), and when every provider fails the saved rows are shown with an "Offline, showing saved titles" note instead of an error. The error screen only appears when nothing is saved. Log tag `BrowseChain` says which provider answered. MangaDex-only extras (follows, comments) show only when MangaDex answered, as before (the title page asks MangaDex by id).
-
-Reading (`TitleResolver`, used by `NekoBrowseViewModel.localMangaId`): a MangaDex title opens by exact id through the MangaDex extension. Any other title is searched by a strict `TitleMatcher` match in the installed default manga extensions in the `default-sources.json` order (MangaDex, MangaFire, Mangakakalot), skipping dead ones and moving on when one has no match, errors or times out; each answer is reported to the dead-source logic. The title to extension mapping is remembered (app state, newest 300) so the next tap skips the search. If nothing is installed yet the tap waits for the default install. Only when every extension fails does the user see "Could not open this title. Tap it again to retry."
-
-Limits: a remembered or exact-id mapping is not checked at tap time (making the entry needs no network), so a source that fails later, on the entry screen, is not switched automatically; the next tap on a not-yet-opened title uses the next extension only when the earlier one was reported dead. Search results in the library are unchanged.
-
-Tests (JVM, `:domain:testDebugUnitTest`): `BrowseChainTest` (order, fallback on failure and empty, fresh and stale cache, offline, breaker) and `TitleResolverTest` (order, skip on error, strict match, remembered mapping), 13 tests passing.
-
-### 0.6 Titles without chapters (2026-12-11)
-
-- Browse home rows, search and random send `hasAvailableChapters=true` and `availableTranslatedLanguage[]=<device language, en if unsure>`. Neko only does this for one row and an opt-in filter; Simple does it everywhere. `/manga/random` rejects those params (HTTP 400), so random draws up to 6 titles and keeps the first one that passes the same filter.
-- Chapters can exist but be external-only on MangaDex, so the filter is not enough. `TitleResolver` now checks `hasChapters` for every candidate (chapter list with at least one chapter whose url is not an `http` link). Zero chapters, no match or an error means that source is dead for that title: the next one is tried (MangaDex, MangaFire, Mangakakalot) and the first with chapters is opened. The check runs before navigating, so Back never lands on an empty entry.
-- Dead marks are stored per title and source with a 4 hour TTL (`simple_title_dead_sources`), so repeat taps do not re-query a source that had nothing. When every source fails the marks are cleared, so the next tap is a real retry. A remembered mapping is verified again at tap time.
-- UI: "Looking for another source..." banner while falling through, a toast saying which source was used, and "No source has chapters for this title. Tap it again to retry." if all fail.
-- Not done: an empty entry already in the library is left alone (no automatic migration).
+**Rule: the source you browse is the source you read.**
+- Ordered sources, all through the installed extensions' normal source API: MangaFire, Mangakakalot, MangaDex (`config/default-sources.json` and the bundled copy, `activeCount` 3 so all three install; the old order with `activeCount` 2 never installed Mangakakalot).
+- `SourceBrowse` (domain) picks the first source whose Popular list answers; if it errors, times out or is empty, Browse switches as a whole to the next source, and a source that failed goes last for 10 minutes (Retry clears this). Search uses the same order, and the next pages of a search stay in the source of page 1.
+- Rows: Popular and Latest updates (`getPopularManga`, `getLatestUpdates`), cached per source for 6 hours; Seasonal built from the extension's own filters (year = current year, sort = trending/popular/new, found by filter name), cached 7 days, omitted when the source has none of those filters. No Staff picks, no random, no stats line on the title header.
+- A tapped title is opened as an entry in the same source it came from (`BrowseTitle.sourceKey`), with no matching and no chapter check. If creating the entry fails there is a plain message and the user taps again.
+- All extension calls run on `Dispatchers.IO` (the earlier chapter check ran on the main thread and always threw NetworkOnMainThreadException, so every title looked empty).
+- While the default sources install, Browse shows "Setting up sources..." and loads again when they are ready.
 
 ## 1. Findings that contradict or complicate the owner's assumptions
 

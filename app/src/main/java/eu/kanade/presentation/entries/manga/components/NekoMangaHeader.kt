@@ -24,9 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.Comment
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Language
@@ -40,11 +37,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
@@ -61,14 +55,10 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.ui.simple.neko.dex.DexDetails
-import eu.kanade.tachiyomi.ui.simple.neko.dex.MangaDexApi
-import mihon.app.di.appGraph
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.tail.TLMR
 import tachiyomi.presentation.core.i18n.stringResource
-import java.text.NumberFormat
 
 /** The whole top of the title page in Simple mode (replaces the info box, action row and description). */
 @Composable
@@ -83,11 +73,6 @@ fun NekoMangaHeader(
     onTagClick: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val graph = remember { context.appGraph }
-    val details by produceState<DexDetails?>(initialValue = null, manga.url) {
-        val uuid = MangaDexApi.uuidOf(manga.url) ?: return@produceState
-        value = MangaDexApi(graph.networkHelper, graph.json).details(uuid)
-    }
 
     Column {
         // Banner: the blurred cover with the text over it
@@ -126,7 +111,6 @@ fun NekoMangaHeader(
                     color = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.padding(top = 4.dp),
                 )
-                details?.let { StatsLine(it) }
             }
         }
 
@@ -164,34 +148,6 @@ private fun NekoActionButton(icon: androidx.compose.ui.graphics.vector.ImageVect
     OutlinedButton(onClick = onClick, shape = RoundedCornerShape(50)) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
         Text(text = text, modifier = Modifier.padding(start = 8.dp), maxLines = 1)
-    }
-}
-
-@Composable
-private fun StatsLine(details: DexDetails) {
-    val numbers = remember { NumberFormat.getInstance() }
-    Row(
-        modifier = Modifier.padding(top = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        flagEmoji(details.originalLanguage)?.let { Text(text = it, style = MaterialTheme.typography.titleLarge) }
-        details.rating?.let { Stat(Icons.Filled.Star, "%.2f".format(it)) }
-        details.follows?.let { Stat(Icons.Outlined.Bookmark, numbers.format(it)) }
-        details.comments?.let { Stat(Icons.Outlined.Comment, numbers.format(it)) }
-    }
-}
-
-@Composable
-private fun Stat(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(22.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White.copy(alpha = 0.85f),
-            modifier = Modifier.padding(start = 4.dp),
-        )
     }
 }
 
@@ -259,17 +215,3 @@ private fun statusText(status: Long): String = stringResource(
     },
 )
 
-private fun flagEmoji(language: String?): String? {
-    val country = when (language) {
-        null -> return null
-        "en" -> "US"
-        "ja" -> "JP"
-        "ko" -> "KR"
-        "zh", "zh-hk" -> "CN"
-        "pt-br" -> "BR"
-        "es-la" -> "MX"
-        else -> language.take(2).uppercase()
-    }
-    if (country.length != 2) return null
-    return String(Character.toChars(0x1F1E6 + (country[0] - 'A'))) + String(Character.toChars(0x1F1E6 + (country[1] - 'A')))
-}

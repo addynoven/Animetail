@@ -6,11 +6,11 @@
   "content": {
     "manga": {
       "enabled": true,
-      "activeCount": 2,
+      "activeCount": 3,
       "entries": [
-        { "id": "mangadex", "name": "MangaDex", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.all.mangadex" },
         { "id": "mangafire", "name": "MangaFire", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.all.mangafire" },
-        { "id": "mangakakalot", "name": "Mangakakalot", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.en.mangakakalot" }
+        { "id": "mangakakalot", "name": "Mangakakalot", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.en.mangakakalot" },
+        { "id": "mangadex", "name": "MangaDex", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.all.mangadex" }
       ]
     },
     "anime": {
