@@ -2,6 +2,7 @@ package tachiyomi.domain.related.service
 
 import tachiyomi.domain.related.model.RelatedQuery
 import tachiyomi.domain.related.model.RelatedTitles
+import tachiyomi.domain.related.model.RelatedWant
 
 /**
  * A service that knows how titles relate to each other (AniList today; MyAnimeList through Jikan,
@@ -22,8 +23,11 @@ interface RelatedProvider {
     /** Finds the provider's own id for the entry, or `null` when there is no confident match. */
     suspend fun resolve(query: RelatedQuery): String?
 
-    /** The order and recommendations of the entry [externalId] points to. */
-    suspend fun fetch(externalId: String, query: RelatedQuery): RelatedTitles
+    /**
+     * The order and recommendations of the entry [externalId] points to. Sections that are not in [want]
+     * may be left empty, and their requests should be skipped.
+     */
+    suspend fun fetch(externalId: String, query: RelatedQuery, want: RelatedWant = RelatedWant.ALL): RelatedTitles
 }
 
 /** Remembers which provider id an entry resolved to, including "no match". */

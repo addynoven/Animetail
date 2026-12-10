@@ -298,10 +298,6 @@ data object SettingsAppearanceScreen : SearchableSettings {
     fun getForkGroup(uiPreferences: UiPreferences): Preference.PreferenceGroup {
 //        val previewsRowCount by uiPreferences.previewsRowCount().collectAsState()
         // KMK -->
-        val context = LocalContext.current
-        val sourcePreferences = remember { context.appGraph.sourcePreferences }
-        val relatedAnimes by sourcePreferences.relatedAnimes.collectAsState()
-        val relatedMangasInOverflow by uiPreferences.expandRelatedAnimes.collectAsState()
         val showCast by uiPreferences.showCast.collectAsState()
         // KMK <--
 
@@ -320,24 +316,6 @@ data object SettingsAppearanceScreen : SearchableSettings {
 //                    title = stringResource(SYMR.strings.toggle_expand_search_filters),
 //                ),
 //                // KMK -->
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.expandRelatedAnimes,
-                    title = stringResource(TLMR.strings.pref_expand_related_animes),
-                    subtitle = stringResource(TLMR.strings.pref_expand_related_animes_summary),
-                    enabled = relatedAnimes,
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.relatedAnimesInOverflow,
-                    enabled = !relatedMangasInOverflow,
-                    title = stringResource(TLMR.strings.put_related_animes_in_overflow),
-                    subtitle = stringResource(TLMR.strings.put_related_animes_in_overflow_summary),
-                ),
-                Preference.PreferenceItem.SwitchPreference(
-                    preference = uiPreferences.showHomeOnRelatedAnimes,
-                    title = stringResource(TLMR.strings.pref_show_home_on_related_animes),
-                    subtitle = stringResource(TLMR.strings.pref_show_home_on_related_animes_summary),
-                    enabled = relatedAnimes,
-                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.showCast,
                     title = stringResource(TLMR.strings.pref_show_cast),

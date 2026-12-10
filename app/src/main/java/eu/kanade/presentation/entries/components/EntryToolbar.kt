@@ -56,7 +56,8 @@ fun EntryToolbar(
     // SY -->
     onClickEditInfo: (() -> Unit)?,
     // KMK -->
-    onClickRelatedAnimes: (() -> Unit)?,
+    /** Anime only: fetch the Watch order and Recommendations again, past their cache. */
+    onClickRefreshRelated: (() -> Unit)?,
     // KMK <--
     // SY <--
     // For action mode
@@ -236,11 +237,11 @@ fun EntryToolbar(
                         ),
                     )
                     // KMK -->
-                    if (onClickRelatedAnimes != null) {
+                    if (onClickRefreshRelated != null) {
                         add(
                             AppBar.OverflowAction(
-                                title = stringResource(TLMR.strings.pref_source_related_mangas),
-                                onClick = onClickRelatedAnimes,
+                                title = stringResource(TLMR.strings.action_refresh_related),
+                                onClick = onClickRefreshRelated,
                             ),
                         )
                     }

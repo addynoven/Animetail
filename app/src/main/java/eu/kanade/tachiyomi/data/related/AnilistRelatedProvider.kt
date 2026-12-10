@@ -10,21 +10,26 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import mihon.domain.extension.model.ContentWarning
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import tachiyomi.domain.related.FranchiseOrder
 import tachiyomi.domain.related.RelationEdge
-import tachiyomi.domain.related.TitleMatcher
 import tachiyomi.domain.related.model.RelatedEntryType
 import tachiyomi.domain.related.model.RelatedKind
 import tachiyomi.domain.related.model.RelatedMedia
 import tachiyomi.domain.related.model.RelatedQuery
 import tachiyomi.domain.related.model.RelatedTitles
+import tachiyomi.domain.related.model.RelatedWant
+import tachiyomi.domain.related.service.GraphCandidate
+import tachiyomi.domain.related.service.GraphNode
+import tachiyomi.domain.related.service.GraphRelatedProvider
+import tachiyomi.domain.related.service.RelatedGraphApi
 import tachiyomi.domain.related.service.RelatedProvider
 import kotlin.time.Duration.Companion.minutes
 
@@ -33,6 +38,8 @@ import kotlin.time.Duration.Companion.minutes
  * franchise order, and the community recommendations. AniList covers anime, manga and light novels.
  *
  * Public API, no login needed. Rate limit is 90 requests a minute, the client keeps below that.
+ * One request per call of [RelatedGraphApi]: the walk batches a hop into one `id_in` request, and
+ * [GraphRelatedProvider] keeps an entry to 4 requests.
  */
 @Inject
 class AnilistRelatedProvider(
@@ -40,7 +47,20 @@ class AnilistRelatedProvider(
     private val sourcePreferences: SourcePreferences,
 ) : RelatedProvider {
 
+    private val provider by lazy {
+        GraphRelatedProvider(
+            id = ID,
+            api = AnilistApi(),
+            allowAdult = { ContentWarning.NSFW in sourcePreferences.enabledContentWarnings.get() },
+        )
+    }
+
     override val id: String = ID
+
+    override suspend fun resolve(query: RelatedQuery): String? = provider.resolve(query)
+
+    override suspend fun fetch(externalId: String, query: RelatedQuery, want: RelatedWant): RelatedTitles =
+        provider.fetch(externalId, query, want)
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -50,70 +70,63 @@ class AnilistRelatedProvider(
             .build()
     }
 
-    override suspend fun resolve(query: RelatedQuery): String? {
-        val type = query.type.toApiType()
-        val data = request(
-            SEARCH_QUERY,
-            buildJsonObject {
-                put("search", query.title)
-                put("type", type)
-            },
-        ).data?.page?.media.orEmpty()
+    private inner class AnilistApi : RelatedGraphApi {
 
-        val candidates = data
-            .filter { it.matchesFamily(query.type) }
-            .map { media -> TitleMatcher.Candidate(media, media.allTitles()) }
-        return TitleMatcher.bestMatch(query.allTitles, candidates)?.id?.toString()
+        override suspend fun search(query: RelatedQuery): List<GraphCandidate> {
+            val data = request(
+                SEARCH_QUERY,
+                buildJsonObject {
+                    put("search", query.title)
+                    put("type", query.type.toApiType())
+                },
+            ).data?.page?.media.orEmpty()
+            return data
+                .filter { it.matchesFamily(query.type) }
+                .map { GraphCandidate(it.id.toString(), it.allTitles()) }
+        }
+
+        override suspend fun nodes(ids: List<String>, withRecommendations: Boolean): List<GraphNode> {
+            val numeric = ids.mapNotNull { it.toIntOrNull() }
+            if (numeric.isEmpty()) return emptyList()
+            val media = request(
+                NODES_QUERY,
+                buildJsonObject {
+                    put("ids", JsonArray(numeric.map { JsonPrimitive(it) }))
+                    put("perPage", numeric.size)
+                    put("withRecommendations", withRecommendations)
+                },
+            ).data?.page?.media.orEmpty()
+            return media.map { it.toNode() }
+        }
     }
 
-    override suspend fun fetch(externalId: String, query: RelatedQuery): RelatedTitles {
-        val rootId = externalId.toIntOrNull() ?: return RelatedTitles.EMPTY
-        val allowAdult = ContentWarning.NSFW in sourcePreferences.enabledContentWarnings.get()
-
-        // Each node is requested once. Only the entry's own node asks for recommendations.
-        val nodes = mutableMapOf<Int, Media>()
-        suspend fun node(id: Int): Media? {
-            nodes[id]?.let { return it }
-            val media = request(
-                MEDIA_QUERY,
-                buildJsonObject {
-                    put("id", id)
-                    put("withRecommendations", id == rootId)
-                },
-            ).data?.media ?: return null
-            nodes[id] = media
-            return media
-        }
-
-        val rootNode = node(rootId) ?: return RelatedTitles.EMPTY
-        val root = rootNode.toRelated(RelatedKind.CURRENT)
-
-        val franchise = FranchiseOrder.walk(root) { current ->
-            node(current.externalId.toInt())?.relations?.edges.orEmpty()
-                .mapNotNull { edge ->
-                    val kind = edge.relationType.toKind() ?: return@mapNotNull null
-                    val media = edge.node ?: return@mapNotNull null
-                    if (!media.matchesFamily(query.type)) return@mapNotNull null
-                    RelationEdge(kind, media.toRelated(kind))
-                }
-        }
-
-        val recommendations = rootNode.recommendations?.nodes.orEmpty()
-            .mapNotNull { it.mediaRecommendation }
-            .filter { it.matchesFamily(query.type) }
-            .map { it.toRelated(RelatedKind.RECOMMENDATION) }
-            .distinctBy { it.externalId }
-            .take(MAX_RECOMMENDATIONS)
-
-        return RelatedTitles(
-            chain = franchise.chain.filterAdult(allowAdult),
-            sideStories = franchise.sideStories.filterAdult(allowAdult),
-            recommendations = recommendations.filterAdult(allowAdult),
+    private fun Media.toNode(): GraphNode {
+        val family = familyOf(this)
+        return GraphNode(
+            media = toRelated(RelatedKind.CURRENT),
+            edges = relations?.edges.orEmpty().mapNotNull { edge ->
+                val kind = edge.relationType.toKind() ?: return@mapNotNull null
+                val node = edge.node ?: return@mapNotNull null
+                if (familyOf(node) != family) return@mapNotNull null
+                RelationEdge(kind, node.toRelated(kind))
+            },
+            recommendations = recommendations?.nodes.orEmpty()
+                .mapNotNull { it.mediaRecommendation }
+                .filter { familyOf(it) == family }
+                .map { it.toRelated(RelatedKind.RECOMMENDATION) },
+            finished = when (status) {
+                "FINISHED" -> true
+                "RELEASING", "NOT_YET_RELEASED", "HIATUS" -> false
+                else -> null
+            },
         )
     }
 
-    private fun List<RelatedMedia>.filterAdult(allowAdult: Boolean) =
-        if (allowAdult) this else filter { !it.isAdult || it.kind == RelatedKind.CURRENT }
+    private fun familyOf(media: Media): RelatedEntryType = when {
+        media.type == "ANIME" -> RelatedEntryType.ANIME
+        media.format == "NOVEL" -> RelatedEntryType.NOVEL
+        else -> RelatedEntryType.MANGA
+    }
 
     private suspend fun request(query: String, variables: JsonObject): Response = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
@@ -194,6 +207,7 @@ class AnilistRelatedProvider(
         val id: Int,
         val type: String? = null,
         val format: String? = null,
+        val status: String? = null,
         val isAdult: Boolean? = null,
         val averageScore: Int? = null,
         val startDate: FuzzyDate? = null,
@@ -227,10 +241,9 @@ class AnilistRelatedProvider(
 
     companion object {
         const val ID = "anilist"
-        private const val MAX_RECOMMENDATIONS = 12
 
         private const val MEDIA_FIELDS = """
-            id type format isAdult averageScore
+            id type format status isAdult averageScore
             startDate { year }
             title { romaji english native }
             synonyms
@@ -245,13 +258,16 @@ class AnilistRelatedProvider(
             }
         """
 
-        private const val MEDIA_QUERY = """
-            query (${'$'}id: Int, ${'$'}withRecommendations: Boolean!) {
-              Media(id: ${'$'}id) {
-                $MEDIA_FIELDS
-                relations { edges { relationType node { $MEDIA_FIELDS } } }
-                recommendations(sort: RATING_DESC, perPage: 25) @include(if: ${'$'}withRecommendations) {
-                  nodes { mediaRecommendation { $MEDIA_FIELDS } }
+        /** One request for a whole hop of the walk: nodes with their relations, and recommendations if asked. */
+        private const val NODES_QUERY = """
+            query (${'$'}ids: [Int], ${'$'}perPage: Int, ${'$'}withRecommendations: Boolean!) {
+              Page(perPage: ${'$'}perPage) {
+                media(id_in: ${'$'}ids) {
+                  $MEDIA_FIELDS
+                  relations { edges { relationType node { $MEDIA_FIELDS } } }
+                  recommendations(sort: RATING_DESC, perPage: 25) @include(if: ${'$'}withRecommendations) {
+                    nodes { mediaRecommendation { $MEDIA_FIELDS } }
+                  }
                 }
               }
             }

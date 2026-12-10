@@ -30,15 +30,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,7 +62,6 @@ import aniyomi.domain.anime.SeasonDisplayMode
 import eu.kanade.domain.entries.anime.model.episodesFiltered
 import eu.kanade.domain.entries.anime.model.seasonsFiltered
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.presentation.browse.anime.RelatedAnimeTitle
 import eu.kanade.presentation.components.relativeDateTimeText
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.EntryScreenItem
@@ -77,8 +73,7 @@ import eu.kanade.presentation.entries.anime.components.CastRow
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.anime.components.ExpandableAnimeDescription
 import eu.kanade.presentation.entries.anime.components.NextEpisodeAiringListItem
-import eu.kanade.presentation.entries.anime.components.OutlinedButtonWithArrow
-import eu.kanade.presentation.entries.anime.components.RelatedAnimesRow
+import eu.kanade.presentation.entries.anime.components.RelatedTitlesSection
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.components.EntryToolbar
 import eu.kanade.presentation.entries.components.ItemHeader
@@ -103,19 +98,16 @@ import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.items.episode.service.missingEntriesCount
-import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.related.model.RelatedMedia
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.i18n.tail.TLMR
 import tachiyomi.presentation.core.components.FastScrollLazyVerticalGrid
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.material.ExtendedFloatingActionButton
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
-import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import tachiyomi.presentation.core.util.shouldExpandFAB
@@ -193,14 +185,10 @@ fun AnimeScreen(
     // Related anime clicked
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
-    relatedAnimeDisplayMode: LibraryDisplayMode,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
-    onRelatedDescriptionExpanded: () -> Unit,
     // KMK -->
-    getAnimeState: @Composable (Anime) -> State<Anime>,
     onRelatedAnimesScreenClick: () -> Unit,
-    onRelatedAnimeClick: (Anime) -> Unit,
-    onRelatedAnimeLongClick: (Anime) -> Unit,
+    onRefreshRelatedClick: () -> Unit,
     // KMK <--
     downloadProgressProvider: (Long) -> Int = { 0 },
 ) {
@@ -271,14 +259,10 @@ fun AnimeScreen(
             onClickContinueWatching = onContinueWatchingClicked,
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
-            relatedAnimeDisplayMode = relatedAnimeDisplayMode,
             onRelatedMediaClick = onRelatedMediaClick,
-            onRelatedDescriptionExpanded = onRelatedDescriptionExpanded,
             // KMK -->
-            getAnimeState = getAnimeState,
             onRelatedAnimesScreenClick = onRelatedAnimesScreenClick,
-            onRelatedAnimeClick = onRelatedAnimeClick,
-            onRelatedAnimeLongClick = onRelatedAnimeLongClick,
+            onRefreshRelatedClick = onRefreshRelatedClick,
             // KMK <--
         )
     } else {
@@ -336,14 +320,10 @@ fun AnimeScreen(
             onClickContinueWatching = onContinueWatchingClicked,
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
-            relatedAnimeDisplayMode = relatedAnimeDisplayMode,
             onRelatedMediaClick = onRelatedMediaClick,
-            onRelatedDescriptionExpanded = onRelatedDescriptionExpanded,
             // KMK -->
-            getAnimeState = getAnimeState,
             onRelatedAnimesScreenClick = onRelatedAnimesScreenClick,
-            onRelatedAnimeClick = onRelatedAnimeClick,
-            onRelatedAnimeLongClick = onRelatedAnimeLongClick,
+            onRefreshRelatedClick = onRefreshRelatedClick,
             // KMK <--
         )
     }
@@ -421,14 +401,10 @@ private fun AnimeScreenSmallImpl(
     // Related anime clicked
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
-    relatedAnimeDisplayMode: LibraryDisplayMode,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
-    onRelatedDescriptionExpanded: () -> Unit,
     // KMK -->
-    getAnimeState: @Composable ((Anime) -> State<Anime>),
     onRelatedAnimesScreenClick: () -> Unit,
-    onRelatedAnimeClick: (Anime) -> Unit,
-    onRelatedAnimeLongClick: (Anime) -> Unit,
+    onRefreshRelatedClick: () -> Unit,
     // KMK <--
     downloadProgressProvider: (Long) -> Int = { 0 },
 ) {
@@ -466,11 +442,7 @@ private fun AnimeScreenSmallImpl(
 
     val context = LocalContext.current
     val uiPreferences = remember { context.appGraph.uiPreferences }
-    val sourcePreferences = remember { context.appGraph.sourcePreferences }
     val libraryPreferences = remember { context.appGraph.libraryPreferences }
-    val relatedAnimesEnabled by sourcePreferences.relatedAnimes.collectAsState()
-    val expandRelatedAnimes by uiPreferences.expandRelatedAnimes.collectAsState()
-    val showRelatedAnimesInOverflow by uiPreferences.relatedAnimesInOverflow.collectAsState()
     val showEpisodeTimestamps by uiPreferences.showEpisodeTimestamps.collectAsState()
     val hideMissingChapters by libraryPreferences.hideMissingChapters.collectAsState()
     val showCast by uiPreferences.showCast.collectAsState()
@@ -512,10 +484,7 @@ private fun AnimeScreenSmallImpl(
                     onClickEditInfo = onEditInfoClicked.takeIf { state.anime.favorite },
                     // SY <--
                     // KMK -->
-                    onClickRelatedAnimes = onRelatedAnimesScreenClick.takeIf {
-                        !expandRelatedAnimes &&
-                            showRelatedAnimesInOverflow
-                    },
+                    onClickRefreshRelated = onRefreshRelatedClick,
                     // KMK <--
                     onClickSettings = onSettingsClicked,
                     changeAnimeSkipIntro = changeAnimeSkipIntro,
@@ -657,13 +626,6 @@ private fun AnimeScreenSmallImpl(
                             onTagSearch = onTagSearch,
                             onCopyTagToClipboard = onCopyTagToClipboard,
                             onEditNotes = onEditNotesClicked,
-                            relations = state.relatedAnime,
-                            onRelatedClick = onRelatedAnimeClicked,
-                            onRelatedLongClick = onRelatedAnimeLongClicked,
-                            relatedDisplayMode = relatedAnimeDisplayMode,
-                            relatedTitles = state.relatedTitles,
-                            onRelatedMediaClick = onRelatedMediaClick,
-                            onFirstExpanded = onRelatedDescriptionExpanded,
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
                     }
@@ -685,59 +647,21 @@ private fun AnimeScreenSmallImpl(
                         }
                     }
                     // KMK -->
-                    if (state.source !is StubAnimeSource &&
-                        relatedAnimesEnabled
+                    item(
+                        key = EntryScreenItem.RELATED_ANIMES,
+                        contentType = EntryScreenItem.RELATED_ANIMES,
+                        span = { GridItemSpan(maxLineSpan) },
                     ) {
-                        if (expandRelatedAnimes) {
-                            if (state.relatedAnimesSorted?.isNotEmpty() != false) {
-                                item(
-                                    key = "divider_related_animes_top",
-                                    span = { GridItemSpan(maxLineSpan) },
-                                ) { HorizontalDivider() }
-                                item(
-                                    key = EntryScreenItem.RELATED_ANIMES,
-                                    contentType = EntryScreenItem.RELATED_ANIMES,
-                                    span = { GridItemSpan(maxLineSpan) },
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .ignorePadding(offsetGridPaddingPx),
-                                    ) {
-                                        RelatedAnimeTitle(
-                                            title = stringResource(TLMR.strings.pref_source_related_mangas),
-                                            subtitle = null,
-                                            onClick = onRelatedAnimesScreenClick,
-                                            onLongClick = null,
-                                            modifier = Modifier
-                                                .padding(horizontal = MaterialTheme.padding.medium),
-                                        )
-                                        RelatedAnimesRow(
-                                            relatedAnimes = state.relatedAnimesSorted,
-                                            getAnimeState = getAnimeState,
-                                            onAnimeClick = onRelatedAnimeClick,
-                                            onAnimeLongClick = onRelatedAnimeLongClick,
-                                        )
-                                    }
-                                }
-                                item(
-                                    key = "divider_related_animes_bottom",
-                                    span = { GridItemSpan(maxLineSpan) },
-                                ) { HorizontalDivider() }
-                            }
-                        } else if (!showRelatedAnimesInOverflow) {
-                            item(
-                                key = EntryScreenItem.RELATED_ANIMES,
-                                contentType = EntryScreenItem.RELATED_ANIMES,
-                                span = { GridItemSpan(maxLineSpan) },
-                            ) {
-                                OutlinedButtonWithArrow(
-                                    text = stringResource(TLMR.strings.pref_source_related_mangas)
-                                        .uppercase(),
-                                    onClick = onRelatedAnimesScreenClick,
-                                    modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                                )
-                            }
-                        }
+                        RelatedTitlesSection(
+                            relations = state.relatedAnime,
+                            sourceRecommendations = state.relatedSourceRecommendations,
+                            titles = state.relatedTitles,
+                            onRelatedClick = onRelatedAnimeClicked,
+                            onRelatedLongClick = onRelatedAnimeLongClicked,
+                            onRelatedMediaClick = onRelatedMediaClick,
+                            onSeeAll = onRelatedAnimesScreenClick.takeIf { state.hasKeywordRecommendations },
+                            modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                        )
                     }
                     // KMK <--
 
@@ -917,14 +841,10 @@ fun AnimeScreenLargeImpl(
     // Related anime clicked
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
-    relatedAnimeDisplayMode: LibraryDisplayMode,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
-    onRelatedDescriptionExpanded: () -> Unit,
     // KMK -->
-    getAnimeState: @Composable ((Anime) -> State<Anime>),
     onRelatedAnimesScreenClick: () -> Unit,
-    onRelatedAnimeClick: (Anime) -> Unit,
-    onRelatedAnimeLongClick: (Anime) -> Unit,
+    onRefreshRelatedClick: () -> Unit,
     // KMK <--
     downloadProgressProvider: (Long) -> Int = { 0 },
 ) {
@@ -947,7 +867,6 @@ fun AnimeScreenLargeImpl(
     val gridSize = remember(state.anime) { state.anime.seasonDisplayGridSize }
     val context = LocalContext.current
     val uiPreferences = remember { context.appGraph.uiPreferences }
-    val sourcePreferences = remember { context.appGraph.sourcePreferences }
     val libraryPreferences = remember { context.appGraph.libraryPreferences }
     val showEpisodeTimestamps by uiPreferences.showEpisodeTimestamps.collectAsState()
     val hideMissingChapters by libraryPreferences.hideMissingChapters.collectAsState()
@@ -967,9 +886,6 @@ fun AnimeScreenLargeImpl(
             navigateUp()
         }
     })
-    val relatedAnimesEnabled by sourcePreferences.relatedAnimes.collectAsState()
-    val expandRelatedAnimes by uiPreferences.expandRelatedAnimes.collectAsState()
-    val showRelatedAnimesInOverflow by uiPreferences.relatedAnimesInOverflow.collectAsState()
     val showCast by uiPreferences.showCast.collectAsState()
 
     BoxWithConstraints {
@@ -997,10 +913,7 @@ fun AnimeScreenLargeImpl(
                     onClickEditInfo = onEditInfoClicked.takeIf { state.anime.favorite },
                     // SY <--
                     // KMK -->
-                    onClickRelatedAnimes = onRelatedAnimesScreenClick.takeIf {
-                        !expandRelatedAnimes &&
-                            showRelatedAnimesInOverflow
-                    },
+                    onClickRefreshRelated = onRefreshRelatedClick,
                     // KMK <--
                     onClickSettings = onSettingsClicked,
                     changeAnimeSkipIntro = changeAnimeSkipIntro,
@@ -1120,13 +1033,6 @@ fun AnimeScreenLargeImpl(
                                 onTagSearch = onTagSearch,
                                 onCopyTagToClipboard = onCopyTagToClipboard,
                                 onEditNotes = onEditNotesClicked,
-                                relations = state.relatedAnime,
-                                onRelatedClick = onRelatedAnimeClicked,
-                                onRelatedLongClick = onRelatedAnimeLongClicked,
-                                relatedDisplayMode = relatedAnimeDisplayMode,
-                                relatedTitles = state.relatedTitles,
-                                onRelatedMediaClick = onRelatedMediaClick,
-                                onFirstExpanded = onRelatedDescriptionExpanded,
                             )
                             // Cast is shown below the genres/tags on large layout as well,
                             // but only when trackers are in use and there is cast data.
@@ -1155,54 +1061,21 @@ fun AnimeScreenLargeImpl(
                             ),
                         ) {
                             // KMK -->
-                            if (state.source !is StubAnimeSource &&
-                                relatedAnimesEnabled
+                            item(
+                                key = EntryScreenItem.RELATED_ANIMES,
+                                contentType = EntryScreenItem.RELATED_ANIMES,
+                                span = { GridItemSpan(maxLineSpan) },
                             ) {
-                                if (expandRelatedAnimes) {
-                                    if (state.relatedAnimesSorted?.isNotEmpty() != false) {
-                                        item(
-                                            key = EntryScreenItem.RELATED_ANIMES,
-                                            contentType = EntryScreenItem.RELATED_ANIMES,
-                                            span = { GridItemSpan(maxLineSpan) },
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                                            ) {
-                                                RelatedAnimeTitle(
-                                                    title = stringResource(TLMR.strings.pref_source_related_mangas)
-                                                        .uppercase(),
-                                                    subtitle = null,
-                                                    onClick = onRelatedAnimesScreenClick,
-                                                    onLongClick = null,
-                                                    modifier = Modifier
-                                                        .padding(horizontal = MaterialTheme.padding.medium),
-                                                )
-                                                RelatedAnimesRow(
-                                                    relatedAnimes = state.relatedAnimesSorted,
-                                                    getAnimeState = getAnimeState,
-                                                    onAnimeClick = onRelatedAnimeClick,
-                                                    onAnimeLongClick = onRelatedAnimeLongClick,
-                                                )
-                                            }
-                                        }
-                                        item(
-                                            key = "divider_related_animes_large",
-                                            span = { GridItemSpan(maxLineSpan) },
-                                        ) { HorizontalDivider() }
-                                    }
-                                } else if (!showRelatedAnimesInOverflow) {
-                                    item(
-                                        key = EntryScreenItem.RELATED_ANIMES,
-                                        contentType = EntryScreenItem.RELATED_ANIMES,
-                                        span = { GridItemSpan(maxLineSpan) },
-                                    ) {
-                                        OutlinedButtonWithArrow(
-                                            text = stringResource(TLMR.strings.pref_source_related_mangas),
-                                            onClick = onRelatedAnimesScreenClick,
-                                            modifier = Modifier.ignorePadding(offsetGridPaddingPx),
-                                        )
-                                    }
-                                }
+                                RelatedTitlesSection(
+                                    relations = state.relatedAnime,
+                                    sourceRecommendations = state.relatedSourceRecommendations,
+                                    titles = state.relatedTitles,
+                                    onRelatedClick = onRelatedAnimeClicked,
+                                    onRelatedLongClick = onRelatedAnimeLongClicked,
+                                    onRelatedMediaClick = onRelatedMediaClick,
+                                    onSeeAll = onRelatedAnimesScreenClick.takeIf { state.hasKeywordRecommendations },
+                                    modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                                )
                             }
                             // KMK <--
 

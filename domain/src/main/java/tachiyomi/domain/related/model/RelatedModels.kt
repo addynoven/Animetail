@@ -45,6 +45,11 @@ data class RelatedTitles(
     val chain: List<RelatedMedia> = emptyList(),
     val sideStories: List<RelatedMedia> = emptyList(),
     val recommendations: List<RelatedMedia> = emptyList(),
+    /**
+     * Whether the provider says the title is finished (no more seasons are expected soon). `null` when the
+     * provider did not say. Only used to decide how long the answer may be cached, never stored.
+     */
+    val finished: Boolean? = null,
 ) {
     /** A chain that only holds the entry itself says nothing about the order. */
     val hasOrder: Boolean
@@ -55,6 +60,19 @@ data class RelatedTitles(
 
     companion object {
         val EMPTY = RelatedTitles()
+    }
+}
+
+/** Which sections of [RelatedTitles] the caller still needs, so a provider skips the requests for the rest. */
+data class RelatedWant(
+    val order: Boolean = true,
+    val recommendations: Boolean = true,
+) {
+    val any: Boolean
+        get() = order || recommendations
+
+    companion object {
+        val ALL = RelatedWant()
     }
 }
 

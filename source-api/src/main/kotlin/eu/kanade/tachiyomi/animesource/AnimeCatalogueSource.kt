@@ -139,8 +139,19 @@ interface AnimeCatalogueSource : AnimeSource {
         val handler = CoroutineExceptionHandler { _, e -> exceptionHandler(e) }
         if (!disableRelatedAnimes) {
             supervisorScope {
-                if (supportsRelatedAnimes) launch(handler) { getRelatedAnimeListByExtension(anime, pushResults) }
-                if (!disableRelatedAnimesBySearch) launch(handler) { getRelatedAnimeListBySearch(anime, pushResults) }
+                // The keyword search is the last resort: it only runs when the extension had nothing.
+                var pushedByExtension = false
+                if (supportsRelatedAnimes) {
+                    launch(handler) {
+                        getRelatedAnimeListByExtension(anime) { pair, completed ->
+                            pushedByExtension = true
+                            pushResults(pair, completed)
+                        }
+                    }.join()
+                }
+                if (!pushedByExtension && !disableRelatedAnimesBySearch) {
+                    launch(handler) { getRelatedAnimeListBySearch(anime, pushResults) }
+                }
             }
         }
     }
@@ -208,22 +219,23 @@ interface AnimeCatalogueSource : AnimeSource {
     fun String.stripKeywordForRelatedMangas() = stripKeywordForRelatedAnimes()
 
     /**
-     * Get related animes by searching for each keywords from anime's title.
+     * Get related animes by searching the full title and then its longest keywords, one search each.
      *
+     * @param maxKeywords how many keywords are searched besides the full title, longest first.
      * @return a list of <keyword, related animes>
      * @since komikku/extensions-lib 1.6
      */
     suspend fun getRelatedAnimeListBySearch(
         anime: SAnime,
         pushResults: suspend (relatedAnime: Pair<String, List<SAnime>>, completed: Boolean) -> Unit,
+        maxKeywords: Int = Int.MAX_VALUE,
     ) {
-        val words = HashSet<String>()
+        val words = LinkedHashSet<String>()
         words.add(anime.title)
-        if (anime.title.lowercase() != anime.title.lowercase()) words.add(anime.title)
         anime.title.stripKeywordForRelatedAnimes()
-            .filterNot { word -> words.any { it.lowercase() == word } }
-            .onEach { words.add(it) }
-        anime.title.stripKeywordForRelatedAnimes()
+            .distinct()
+            .sortedByDescending { it.length }
+            .take(maxKeywords)
             .filterNot { word -> words.any { it.lowercase() == word } }
             .onEach { words.add(it) }
         if (words.isEmpty()) return

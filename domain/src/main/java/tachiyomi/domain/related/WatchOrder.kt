@@ -22,7 +22,15 @@ object WatchOrder {
     data class Merged<L>(
         val chain: List<Item<L>>,
         val sideStories: List<Item.External>,
-    )
+    ) {
+        /**
+         * A chain that only holds "you are here" says nothing about the order: a standalone title shows
+         * no Watch order at all.
+         */
+        val hasOrder: Boolean
+            get() = sideStories.isNotEmpty() ||
+                chain.any { it !is Item.External || it.media.kind != RelatedKind.CURRENT }
+    }
 
     /**
      * @param local the source's relations as (entry, group label like "Sequel") pairs, titles from [titleOf].

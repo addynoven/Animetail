@@ -106,3 +106,16 @@ section 11. Built, compiles, unit tests pass, **not yet tested on a device**.
 | Tap | A source entry opens as before. An AniList-only title opens a global anime search for its title. |
 | Code | `domain/.../related/` (models, `RelatedProvider`, chain, `TitleMatcher`, `FranchiseOrder`, `WatchOrder`), `app/.../data/related/AnilistRelatedProvider.kt`, `app/.../domain/related/SyncAnimeRelatedTitles.kt`, `RelatedTitlesSection.kt`. The old `RelatedAnimeRows` is no longer used by the entry screen. |
 | Not yet | Manga/novels (phase 3), single keyword fallback + toolbar button (phase 4), new-spin-off badge (phase 5), other providers. |
+
+**Reshaped 2026-12-10 (same day, see section 12 of the design doc).** Built and unit tested, not yet
+tested on a device.
+
+| | |
+|---|---|
+| What changed | Two always-visible sections, Watch order and Recommendations, in the old "Suggestions" slot (not behind "More"); hidden when empty, so a standalone title has no Watch order. The "Suggestions" row, its overflow/button variants and `RelatedAnimeRows.kt` are gone. |
+| Tiers | Order: extension relations, then providers. Recommendations: extension (typed groups + website suggestions), then providers, then the keyword search as the last resort (full title + two longest words), only when everything above is empty. The keyword search no longer runs in parallel with the extension. |
+| Call budget | Cached 0; tracker id and standalone 1; no id and standalone 2; any franchise at most 4 (search + root + 2 batched `id_in` hops). The walk reaches three seasons each way. |
+| Cache | Migration 150 (`anime_related_fetch.expires_at`): finished standalone 30 days, airing 3 days, franchise 7 days. A tracker linked later invalidates it. Overflow action "Refresh related" refetches on demand. |
+| Settings | Settings > Browse > "Related titles": Watch order, Recommendations, Use AniList, Search related titles as last resort. Appearance toggles expand/overflow/home for the old row removed (preferences kept for manga). |
+| Tests | `RelatedTitlesOrchestratorTest` (fallback ordering, budgets, TTL), `GraphRelatedProviderTest` (budget with a fake AniList, standalone), `FranchiseOrderTest` (batched = sequential), `RelatedCachePolicyTest`, `WatchOrderTest`. |
+| Not yet | Manga and novels (same orchestrator, manga DB tables and migration), new-spin-off badge, other providers. Keyword results are not cached. |

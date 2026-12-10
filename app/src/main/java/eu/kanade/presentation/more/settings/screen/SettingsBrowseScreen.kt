@@ -56,28 +56,6 @@ data object SettingsBrowseScreen : SearchableSettings {
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.label_sources),
                 preferenceItems = listOf(
-                    // KMK -->
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.relatedAnimes,
-                        title = stringResource(TLMR.strings.pref_source_related_animes),
-                        subtitle = stringResource(TLMR.strings.pref_source_related_animes_summary),
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.sourceRelations,
-                        title = stringResource(TLMR.strings.pref_source_relations),
-                        subtitle = stringResource(TLMR.strings.pref_source_relations_summary),
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.sourceRecommendations,
-                        title = stringResource(TLMR.strings.pref_source_recommendations),
-                        subtitle = stringResource(TLMR.strings.pref_source_recommendations_summary),
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = sourcePreferences.relatedUseAnilist,
-                        title = stringResource(TLMR.strings.pref_related_use_anilist),
-                        subtitle = stringResource(TLMR.strings.pref_related_use_anilist_summary),
-                    ),
-                    // KMK <--
 //                    kotlin.run {
 //                        val count by sourcePreferences.sourcesTabCategories().collectAsState()
 //                        Preference.PreferenceItem.TextPreference(
@@ -100,6 +78,33 @@ data object SettingsBrowseScreen : SearchableSettings {
                     ),
                 ),
             ),
+            // KMK -->
+            Preference.PreferenceGroup(
+                title = stringResource(TLMR.strings.pref_related_group),
+                preferenceItems = listOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.sourceRelations,
+                        title = stringResource(TLMR.strings.pref_source_relations),
+                        subtitle = stringResource(TLMR.strings.pref_source_relations_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.sourceRecommendations,
+                        title = stringResource(TLMR.strings.pref_source_recommendations),
+                        subtitle = stringResource(TLMR.strings.pref_source_recommendations_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.relatedUseAnilist,
+                        title = stringResource(TLMR.strings.pref_related_use_anilist),
+                        subtitle = stringResource(TLMR.strings.pref_related_use_anilist_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.relatedAnimes,
+                        title = stringResource(TLMR.strings.pref_related_search_fallback),
+                        subtitle = stringResource(TLMR.strings.pref_related_search_fallback_summary),
+                    ),
+                ),
+            ),
+            // KMK <--
             Preference.PreferenceGroup(
                 title = stringResource(TLMR.strings.feed),
                 preferenceItems = listOf(

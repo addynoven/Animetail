@@ -5,6 +5,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
 import tachiyomi.domain.related.model.RelatedKind
@@ -58,11 +59,16 @@ class AnimeRelatedTitlesRepositoryImpl(
             }
     }
 
-    override suspend fun getFetchedAt(animeId: Long): Long? {
-        return handler.awaitOneOrNull { anime_related_titlesQueries.getFetchedAt(animeId) }
+    override suspend fun getExpiresAt(entryId: Long): Long? {
+        return handler.awaitOneOrNull { anime_related_titlesQueries.getExpiresAt(entryId) }
     }
 
-    override suspend fun replace(animeId: Long, titles: RelatedTitles, fetchedAt: Long) {
+    override suspend fun read(entryId: Long): RelatedTitles {
+        return subscribe(entryId).first()
+    }
+
+    override suspend fun replace(entryId: Long, titles: RelatedTitles, fetchedAt: Long, expiresAt: Long) {
+        val animeId = entryId
         handler.await(inTransaction = true) {
             anime_related_titlesQueries.deleteTitles(animeId)
             listOf(
@@ -87,7 +93,7 @@ class AnimeRelatedTitlesRepositoryImpl(
                     )
                 }
             }
-            anime_related_titlesQueries.putFetchedAt(animeId, fetchedAt)
+            anime_related_titlesQueries.putFetched(animeId, fetchedAt, expiresAt)
         }
     }
 

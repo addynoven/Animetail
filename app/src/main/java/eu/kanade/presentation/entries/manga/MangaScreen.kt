@@ -405,7 +405,7 @@ private fun MangaScreenSmallImpl(
                 titleAlphaProvider = { titleAlpha },
                 backgroundAlphaProvider = { backgroundAlpha },
                 isManga = true,
-                onClickRelatedAnimes = null,
+                onClickRefreshRelated = null,
                 entryId = state.manga.id,
             )
         },
@@ -732,7 +732,7 @@ fun MangaScreenLargeImpl(
                 titleAlphaProvider = { 1f },
                 backgroundAlphaProvider = { 1f },
                 isManga = true,
-                onClickRelatedAnimes = null,
+                onClickRefreshRelated = null,
                 entryId = state.manga.id,
             )
         },

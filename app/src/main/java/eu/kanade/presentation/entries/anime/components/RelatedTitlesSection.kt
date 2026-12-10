@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,12 +17,14 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -43,37 +46,45 @@ import tachiyomi.presentation.core.i18n.stringResource
 private val CARD_WIDTH = 96.dp
 
 /**
- * The related titles of an anime in one place: the "Watch order" (prequels, sequels, "you are here"),
- * a chip that always says how many side stories and spin-offs exist, and one row of recommendations.
+ * The related titles of an anime in one place, between the description and the episodes: the "Watch order"
+ * (prequels, sequels, "you are here"), a chip that always says how many side stories and spin-offs exist, and
+ * one row of recommendations. Each section is hidden when it has nothing, so a standalone title shows no Watch
+ * order.
  *
  * Entries the source relates come first and open in the source. What AniList adds opens a search
  * for the title, like the recommendations screen does.
+ *
+ * @param sourceRecommendations Entries the source website suggested or the last-resort keyword search found.
+ * @param onSeeAll Opens the full "More like these" page. `null` unless the keyword search produced the row.
  */
 @Composable
 fun RelatedTitlesSection(
     relations: List<AnimeRelationGroup>,
+    sourceRecommendations: List<Anime>,
     titles: RelatedTitles,
     onRelatedClick: (Anime) -> Unit,
     onRelatedLongClick: (Anime) -> Unit,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onSeeAll: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val local = remember(relations) {
         relations.filterNot { it.isRecommendation }
             .flatMap { group -> group.anime.map { it to group.name } }
     }
-    val localRecommendations = remember(relations) {
-        relations.filter { it.isRecommendation }.flatMap { it.anime }
+    val localRecommendations = remember(relations, sourceRecommendations) {
+        (relations.filter { it.isRecommendation }.flatMap { it.anime } + sourceRecommendations)
+            .distinctBy { it.url }
     }
     val merged = remember(local, titles) { WatchOrder.merge(local, titles) { it.title } }
     val recommendations = remember(localRecommendations, titles) {
         WatchOrder.recommendations(localRecommendations, titles, titleOf = { it.title })
     }
 
-    if (merged.chain.isEmpty() && merged.sideStories.isEmpty() && recommendations.isEmpty()) return
+    if (!merged.hasOrder && recommendations.isEmpty()) return
 
     Column(modifier = modifier.padding(bottom = MaterialTheme.padding.medium)) {
-        if (merged.chain.isNotEmpty() || merged.sideStories.isNotEmpty()) {
+        if (merged.hasOrder) {
             SectionTitle(stringResource(TLMR.strings.related_watch_order))
             if (merged.chain.isNotEmpty()) {
                 ItemsRow(merged.chain, onRelatedClick, onRelatedLongClick, onRelatedMediaClick)
@@ -105,23 +116,35 @@ fun RelatedTitlesSection(
         }
 
         if (recommendations.isNotEmpty()) {
-            SectionTitle(stringResource(TLMR.strings.label_recommendations))
+            SectionTitle(stringResource(TLMR.strings.label_recommendations), onSeeAll)
             ItemsRow(recommendations, onRelatedClick, onRelatedLongClick, onRelatedMediaClick)
         }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(
-            start = MaterialTheme.padding.small,
-            end = MaterialTheme.padding.small,
-            top = MaterialTheme.padding.small,
-        ),
-    )
+private fun SectionTitle(text: String, onSeeAll: (() -> Unit)? = null) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = MaterialTheme.padding.small,
+                end = MaterialTheme.padding.small,
+                top = MaterialTheme.padding.small,
+            ),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f),
+        )
+        if (onSeeAll != null) {
+            TextButton(onClick = onSeeAll) {
+                Text(stringResource(TLMR.strings.related_mangas_more))
+            }
+        }
+    }
 }
 
 @Composable

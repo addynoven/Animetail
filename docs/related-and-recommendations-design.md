@@ -1,6 +1,6 @@
 # Related titles, watch order and recommendations: design
 
-Status: phases 1 and 2 built 2026-12-10 (see `docs/feature-decisions.md` T-17), the rest is design only. Date: 2026-12-10. Read `docs/RULES.md` first.
+Status: phases 1 and 2 built 2026-12-10 and reshaped the same day into the tiered orchestrator of section 12 (see `docs/feature-decisions.md` T-17), the rest is design only. Date: 2026-12-10. Read `docs/RULES.md` first.
 
 ## 1. Goal
 
@@ -150,3 +150,77 @@ by the owner. Update `docs/feature-decisions.md` and `todo.md` when shipped.
    there before, mark the entry (badge on the entry and in the library, plus a quiet
    notification if enabled) so a new sequel or spin-off is noticed when it appears.
 5. **AniList first, others kept as fallbacks** (see 2).
+
+## 12. Tiered orchestrator, call budget and cache (anime, built 2026-12-10)
+
+Phase 1+2 left three mechanisms on the anime screen (the old keyword "Suggestions" row, the new
+sections hidden inside "More", dead `RelatedAnimeRows.kt`), and the keyword job fired in parallel
+with the extension call whenever the source supported related entries. Section 12 replaces that.
+It is built and unit tested, **not yet tested on a device**.
+
+### Two sections, always visible
+
+On the anime entry screen, in the slot where "Suggestions" used to be (between the description and
+the episodes), not behind "More": **Watch order** and **Recommendations**. Each is hidden entirely
+when empty. A standalone title (no prequel, sequel, side story, spin-off) shows no Watch order.
+"More like these..." stays reachable only as a "More like these..." button on the Recommendations
+title, and only when the keyword search produced the row.
+
+### Tiers (`RelatedTitlesOrchestrator`, domain)
+
+| Section | Tier 1 | Tier 2 | Tier 3 | Last |
+|---|---|---|---|---|
+| Watch order | extension typed relations (`supportsRelatedAnime`) | providers (AniList; later Jikan, Kitsu...) | | none: keyword search cannot give an order |
+| Recommendations | extension: typed "Recommendations" groups + the source website's suggestions (`getRelatedAnimeListByExtension` only) | providers | | keyword search: full title + the two longest words, only when everything above is empty |
+
+Each tier runs only if the one above gave nothing. If the extension filled both sections AniList is
+not asked at all; if it only has the order, AniList is asked for recommendations only (no walk).
+`AnimeCatalogueSource.getRelatedAnimeList` (3 arguments) no longer launches both jobs in parallel:
+the keyword job runs only if the extension pushed nothing, and the duplicated dead block in
+`getRelatedAnimeListBySearch` is gone (it takes `maxKeywords`). The app does not call the 3-argument
+function any more. Keyword results are not cached (they are source entries, not provider data); they
+are re-run on an entry open only when the tiers above are empty.
+
+### One-step check and call budget (`GraphRelatedProvider` over `RelatedGraphApi`)
+
+The root request returns format, **status**, relations and recommendations. No prequel/sequel/side
+edge means standalone: the walk is skipped. Franchises are walked in batches: each hop is one
+`Page { media(id_in: [...]) }` request holding the next prequel and the next sequel together.
+
+| Case | Requests |
+|---|---|
+| Cached, inside its time | 0 |
+| Tracker (or cached) id, standalone | 1 |
+| No id, standalone | 2 (search + root) |
+| Franchise of any length | at most 4 (search + root + 2 hops), 3 with a tracker id |
+
+Trade-off: the walk reaches three seasons each way from the open entry (the root's edges plus two
+hops). A franchise longer than that shows the seasons within reach; opening one of them shows the
+rest. The old sequential walk made up to 13 requests and could go 12 deep. The batched walk
+returns the same order as the sequential one (covered by `FranchiseOrderTest` against a reference
+copy of the old walk) when the budget is not the limit.
+
+### Cache (migration 150, anime DB)
+
+`anime_related_fetch.expires_at`. The time depends on what the root says (`RelatedCachePolicy`):
+finished and standalone 30 days; airing or not yet released 3 days (a sequel may be announced);
+franchise or unknown status 7 days. Rows written by migration 149 keep their 7 days. A "no match"
+stays 30 days in `anime_related_ids`. A tracker linked after an answer was cached makes the cache stale
+(its AniList id differs from the id the answer was made for) so the next open refetches. A manual
+**Refresh related** (entry overflow menu) refetches past the cache. Failures are never cached and
+the old answer keeps showing.
+
+### Settings
+
+One group, Settings > Browse > **Related titles**: Watch order, Recommendations, Use AniList,
+Search related titles as last resort (this one is the old `related_animes` preference, shared with
+manga, which still has its own row until its pass). The three old-row toggles in Appearance
+(expand, overflow, home) are removed from the UI; their preferences stay because the manga screen
+still reads them.
+
+### Reuse for manga and novels (next pass, not started)
+
+Everything above is entry-kind agnostic: `RelatedTitlesOrchestrator` takes a `RelatedTitlesStore`
+(the anime store is `AnimeRelatedTitlesRepository`) and providers, `GraphRelatedProvider` works for any
+`RelatedGraphApi`, and `AnilistRelatedProvider` already filters by anime/manga/novel family. The manga
+pass needs the manga-DB tables and migration, a `SyncMangaRelatedTitles`, and the same UI section.

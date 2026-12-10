@@ -41,7 +41,6 @@ import eu.kanade.domain.entries.anime.interactor.SyncRelatedAnimeWithSource
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.downloadedFilter
 import eu.kanade.domain.entries.anime.model.seasonDownloadedFilter
-import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.entries.anime.model.toSAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.domain.items.episode.interactor.SyncEpisodesWithSource
@@ -56,7 +55,6 @@ import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
-import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.UnmeteredSource
 import eu.kanade.tachiyomi.animesource.model.Credit
@@ -93,6 +91,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
@@ -153,7 +152,6 @@ import tachiyomi.domain.items.season.service.seasonSortAlphabetically
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.related.model.RelatedTitles
 import tachiyomi.domain.related.repository.AnimeRelatedTitlesRepository
-import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.storage.service.StoragePreferences
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
@@ -267,7 +265,6 @@ class AnimeViewModel(
     val alwaysUseExternalPlayer = playerPreferences.alwaysUseExternalPlayer().get()
     val useExternalDownloader = downloadPreferences.useExternalDownloader.get()
 
-    val relatedAnimeDisplayMode = sourcePreferences.sourceDisplayMode.get()
 
     val isUpdateIntervalEnabled =
         LibraryPreferences.ENTRY_OUTSIDE_RELEASE_PERIOD in libraryPreferences.autoUpdateMangaRestrictions.get()
@@ -414,7 +411,7 @@ class AnimeViewModel(
                 )
                 fetchFromSourceTasks.awaitAll()
                 // KMK -->
-                launch { fetchRelatedMangasFromSource() }
+                launch { loadRelatedTitles() }
                 // KMK <--
             }
 
@@ -948,70 +945,6 @@ class AnimeViewModel(
     }
 
     // KMK -->
-
-    /**
-     * Set the fetching related mangas status.
-     * @param state
-     * - false: started & fetching
-     * - true: finished
-     */
-    private fun setRelatedMangasFetchedStatus(state: Boolean) {
-        updateSuccessState { it.copy(isRelatedMangasFetched = state) }
-    }
-
-    /**
-     * Requests an list of related mangas from the source.
-     */
-    internal suspend fun fetchRelatedMangasFromSource(onDemand: Boolean = false, onFinish: (() -> Unit)? = null) {
-        val expandRelatedMangas = uiPreferences.expandRelatedAnimes.get()
-        if (!onDemand && !expandRelatedMangas) return
-
-        // start fetching related mangas
-        setRelatedMangasFetchedStatus(false)
-
-        fun exceptionHandler(e: Throwable) {
-            logcat(LogPriority.ERROR, e)
-            val message = with(context) { e.formattedMessage }
-
-            viewModelScope.launch {
-                snackbarHostState.showSnackbar(message = message)
-            }
-        }
-        val state = successState ?: return
-        val relatedMangasEnabled = sourcePreferences.relatedAnimes.get()
-
-        try {
-            if (state.source !is StubAnimeSource && relatedMangasEnabled) {
-                state.source.getRelatedAnimeList(state.anime.toSAnime(), { e -> exceptionHandler(e) }) { pair, _ ->
-                    /* Push found related mangas into collection */
-                    val relatedAnime = RelatedAnime.Success.fromPair(pair) { mangaList ->
-                        mangaList.map {
-                            // KMK -->
-                            it.toDomainAnime(state.source.id)
-                            // KMK <--
-                        }
-                    }
-
-                    updateSuccessState { successState ->
-                        val relatedMangaCollection =
-                            successState.relatedAnimeCollection
-                                ?.toMutableStateList()
-                                ?.apply { add(relatedAnime) }
-                                ?: listOf(relatedAnime)
-                        successState.copy(relatedAnimeCollection = relatedMangaCollection)
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            exceptionHandler(e)
-        } finally {
-            if (onFinish != null) {
-                onFinish()
-            } else {
-                setRelatedMangasFetchedStatus(true)
-            }
-        }
-    }
 
     /**
      * @throws IllegalStateException if the swipe action is [LibraryPreferences.EpisodeSwipeAction.Disabled]
@@ -1905,20 +1838,29 @@ class AnimeViewModel(
         }
     }
 
-    private var relatedTitlesRequested = false
+    private var relatedTitlesJob: Job? = null
 
-    /** Fetches the AniList order and recommendations. Called when the description is expanded, once per screen. */
-    fun loadRelatedTitles() {
+    /**
+     * Fills the Watch order and Recommendations, tier by tier (extension, AniList, keyword search as the last
+     * resort), see [SyncAnimeRelatedTitles]. Called when the entry opens and by "Refresh related". A running
+     * call is not interrupted.
+     */
+    fun loadRelatedTitles(forceRefresh: Boolean = false) {
         val state = successState ?: return
-        if (relatedTitlesRequested) return
-        relatedTitlesRequested = true
-        if (!sourcePreferences.sourceRelations.get() && !sourcePreferences.sourceRecommendations.get()) return
+        if (relatedTitlesJob?.isActive == true) return
 
-        viewModelScope.launchIO {
+        relatedTitlesJob = viewModelScope.launchIO {
+            updateSuccessState { it.copy(isRelatedMangasFetched = false) }
             try {
-                syncRelatedTitles.await(state.anime)
+                val outcome = syncRelatedTitles.await(state.anime, state.source, forceRefresh)
+                val groups = outcome.sourceSuggestions
+                    .map { (keyword, animes) -> RelatedAnime.Success(keyword, animes) }
+                updateSuccessState { it.copy(relatedAnimeCollection = groups) }
             } catch (e: Throwable) {
+                if (e is CancellationException) throw e
                 logcat(LogPriority.ERROR, e) { "Failed to fetch related titles" }
+            } finally {
+                updateSuccessState { it.copy(isRelatedMangasFetched = true) }
             }
         }
     }
@@ -2150,6 +2092,15 @@ class AnimeViewModel(
                 ?.filter { it.isVisible() }
                 ?.isLoading(isRelatedMangasFetched)
                 ?: if (isRelatedMangasFetched == true) emptyList() else null
+
+            /** Entries the source website suggested or the keyword search (last resort) found, for Recommendations. */
+            val relatedSourceRecommendations: List<Anime> = relatedAnimesSorted.orEmpty()
+                .filterIsInstance<RelatedAnime.Success>()
+                .flatMap { it.mangaList }
+
+            /** The keyword search produced the Recommendations: "More like these..." has its sections to show. */
+            val hasKeywordRecommendations: Boolean = relatedAnimeCollection.orEmpty()
+                .any { it is RelatedAnime.Success && it.keyword.isNotEmpty() && !it.isEmpty }
             // KMK <--
 
             val processedEpisodes by lazy {

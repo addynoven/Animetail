@@ -1,0 +1,5 @@
+-- When a cached related-titles answer stops being good: a finished standalone title is kept for weeks,
+-- an airing one for days. Rows written by 149 keep their 7 days.
+ALTER TABLE anime_related_fetch ADD COLUMN expires_at INTEGER NOT NULL DEFAULT 0;
+
+UPDATE anime_related_fetch SET expires_at = fetched_at + 604800000;

@@ -71,4 +71,26 @@ class WatchOrderTest {
         (row[0] as WatchOrder.Item.Local).entry shouldBe "Other"
         (row[2] as WatchOrder.Item.External).media.title shouldBe "Yet Another"
     }
+
+    @Test
+    fun `a title with no order shows no watch order, even when the source has no relations either`() {
+        val standalone = RelatedTitles(recommendations = titles.recommendations)
+
+        WatchOrder.merge(emptyList<Pair<String, String?>>(), standalone) { it }.hasOrder shouldBe false
+    }
+
+    @Test
+    fun `a chain that only holds you are here is not an order`() {
+        val onlyCurrent = RelatedTitles(chain = listOf(media("2", "Show 2", RelatedKind.CURRENT)))
+
+        WatchOrder.merge(emptyList<Pair<String, String?>>(), onlyCurrent) { it }.hasOrder shouldBe false
+    }
+
+    @Test
+    fun `an order, side stories, or a relation of the source each make a watch order`() {
+        WatchOrder.merge(emptyList<Pair<String, String?>>(), titles) { it }.hasOrder shouldBe true
+        val sideOnly = RelatedTitles(sideStories = titles.sideStories)
+        WatchOrder.merge(emptyList<Pair<String, String?>>(), sideOnly) { it }.hasOrder shouldBe true
+        WatchOrder.merge(listOf("Show 3" to "Sequel"), RelatedTitles.EMPTY) { it }.hasOrder shouldBe true
+    }
 }

@@ -8,6 +8,7 @@ import tachiyomi.domain.related.model.RelatedKind
 import tachiyomi.domain.related.model.RelatedMedia
 import tachiyomi.domain.related.model.RelatedQuery
 import tachiyomi.domain.related.model.RelatedTitles
+import tachiyomi.domain.related.model.RelatedWant
 import tachiyomi.domain.related.service.RelatedIdStore
 import tachiyomi.domain.related.service.RelatedProvider
 import tachiyomi.domain.related.service.RelatedProviderChain
@@ -37,8 +38,10 @@ class RelatedProviderChainTest {
             if (fails) error("down")
             return resolved
         }
-        override suspend fun fetch(externalId: String, query: RelatedQuery): RelatedTitles {
+        var lastWant: RelatedWant? = null
+        override suspend fun fetch(externalId: String, query: RelatedQuery, want: RelatedWant): RelatedTitles {
             fetches++
+            lastWant = want
             return titles
         }
     }
@@ -118,5 +121,40 @@ class RelatedProviderChainTest {
         RelatedProviderChain(listOf(b), MemoryStore()).fetch(query.copy(trackerIds = mapOf("b" to "42")), now = 0)
         b.resolves shouldBe 0
         b.fetches shouldBe 1
+    }
+
+    @Test
+    fun `a section nobody asked for is not asked from the providers`() = runTest {
+        val a = FakeProvider("a", titles = order.copy(recommendations = recs.recommendations))
+        val b = FakeProvider("b", titles = order)
+
+        val result = RelatedProviderChain(listOf(a, b), MemoryStore())
+            .fetch(query, now = 0, want = RelatedWant(order = false, recommendations = true))!!
+
+        result.chain shouldBe emptyList()
+        result.recommendations shouldBe recs.recommendations
+        a.lastWant shouldBe RelatedWant(order = false, recommendations = true)
+        b.fetches shouldBe 0
+    }
+
+    @Test
+    fun `a tracker linked later replaces the id the cache was made for`() = runTest {
+        val store = MemoryStore()
+        val a = FakeProvider("a", resolved = "searched", titles = order)
+        val chain = RelatedProviderChain(listOf(a), store)
+
+        chain.fetch(query, now = 0)
+        store.ids[1L to "a"]?.externalId shouldBe "searched"
+
+        chain.fetch(query.copy(trackerIds = mapOf("a" to "42")), now = 1)
+        store.ids[1L to "a"]?.externalId shouldBe "42"
+        a.resolves shouldBe 1
+    }
+
+    @Test
+    fun `the finished flag of the answering provider is passed on`() = runTest {
+        val a = FakeProvider("a", titles = order.copy(finished = true))
+
+        RelatedProviderChain(listOf(a), MemoryStore()).fetch(query, now = 0)!!.finished shouldBe true
     }
 }

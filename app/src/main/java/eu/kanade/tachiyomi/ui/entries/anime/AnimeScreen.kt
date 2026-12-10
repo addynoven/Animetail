@@ -322,33 +322,19 @@ private fun AnimeDetailContent(
             }
         },
         onRelatedAnimeClicked = { relatedAnime ->
-            navigator.push(AnimeRoute(relatedAnime.id, fromSource = !relatedAnime.favorite))
+            scope.launchIO {
+                // Entries from the source website or the keyword search are not in the database yet.
+                val local = relatedAnime.takeIf { it.id > 0 } ?: viewModel.networkToLocalAnime.getLocal(relatedAnime)
+                navigator.push(AnimeRoute(local.id, fromSource = !local.favorite))
+            }
         },
         onRelatedAnimeLongClicked = { relatedAnime ->
             navigator.push(GlobalAnimeSearchRoute(relatedAnime.title))
         },
-        relatedAnimeDisplayMode = viewModel.relatedAnimeDisplayMode,
         onRelatedMediaClick = { media -> navigator.push(GlobalAnimeSearchRoute(media.title)) },
-        onRelatedDescriptionExpanded = viewModel::loadRelatedTitles,
         // KMK -->
-        getAnimeState = { viewModel.getManga(initialManga = it) },
-        onRelatedAnimesScreenClick = {
-            if (successState.isRelatedMangasFetched == null) {
-                scope.launchIO { viewModel.fetchRelatedMangasFromSource(onDemand = true) }
-            }
-            showRelatedMangasScreen()
-        },
-        onRelatedAnimeClick = {
-            scope.launchIO {
-                val manga = viewModel.networkToLocalAnime.getLocal(it)
-                navigator.push(AnimeRoute(manga.id, true))
-            }
-        },
-        onRelatedAnimeLongClick = {
-            scope.launchIO {
-                val manga = viewModel.networkToLocalAnime.getLocal(it)
-            }
-        },
+        onRelatedAnimesScreenClick = showRelatedMangasScreen,
+        onRefreshRelatedClick = { viewModel.loadRelatedTitles(forceRefresh = true) },
         // KMK <--
     )
 
