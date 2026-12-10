@@ -68,6 +68,14 @@ class DefaultSourcesTest {
     }
 
     @Test
+    fun `a newer revision wins even when it is the built-in copy`() {
+        val oldCached = DefaultSourcesConfig(revision = 1, ttlHours = 2)
+        val newBuiltIn = DefaultSourcesConfig(revision = 2, ttlHours = 1)
+        assertEquals(newBuiltIn, DefaultSourcesConfig.choose(newBuiltIn, oldCached, null))
+        assertEquals(oldCached, DefaultSourcesConfig.choose(DefaultSourcesConfig(revision = 0), oldCached, null))
+    }
+
+    @Test
     fun `remote beats cached beats built-in`() {
         val a = DefaultSourcesConfig(ttlHours = 1)
         val b = DefaultSourcesConfig(ttlHours = 2)

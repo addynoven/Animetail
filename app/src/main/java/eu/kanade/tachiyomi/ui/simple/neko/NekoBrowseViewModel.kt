@@ -80,7 +80,14 @@ class NekoBrowseViewModel(
         // The sources finish installing after the first load: load again when the first one shows up
         viewModelScope.launch {
             defaultSources.status.collect { status ->
-                if (!status.working && _state.value.rows.isEmpty() && !_state.value.loading) loadHome()
+                // Also when a source with a higher priority than the one on screen has just arrived (for example MangaFire
+                // finishing its install after Browse first loaded from MangaDex)
+                if (!status.working && !_state.value.loading &&
+                    (_state.value.rows.isEmpty() || installed().firstOrNull()?.id != _state.value.sourceId)
+                ) {
+                    browse.retry()
+                    loadHome()
+                }
             }
         }
     }

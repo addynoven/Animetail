@@ -16,6 +16,8 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class DefaultSourcesConfig(
     val schema: Int = 1,
+    /** Bumped on every change of the source list: the highest revision wins, so an old cached copy never beats a newer built-in one. */
+    val revision: Int = 0,
     val minAppVersionCode: Long = 0,
     val ttlHours: Int = 12,
     /** Entry ids that must never be installed or kept active. */
@@ -56,12 +58,12 @@ data class DefaultSourcesConfig(
             return raw.copy(content = cleaned, ttlHours = raw.ttlHours.coerceIn(1, 24 * 14))
         }
 
-        /** Remote beats cached beats built-in. Each is already validated (null when it was not). */
+        /** Highest revision wins; on a tie remote beats cached beats built-in. Each is already validated (null when it was not). */
         fun choose(
             builtIn: DefaultSourcesConfig,
             cached: DefaultSourcesConfig?,
             remote: DefaultSourcesConfig?,
-        ): DefaultSourcesConfig = remote ?: cached ?: builtIn
+        ): DefaultSourcesConfig = listOfNotNull(remote, cached, builtIn).maxByOrNull { it.revision } ?: builtIn
     }
 }
 
