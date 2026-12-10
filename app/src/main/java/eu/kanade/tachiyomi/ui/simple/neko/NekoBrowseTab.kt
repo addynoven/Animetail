@@ -60,8 +60,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.network.httpHeaders
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import eu.kanade.tachiyomi.ui.simple.neko.dex.DexRow
-import eu.kanade.tachiyomi.ui.simple.neko.dex.DexTitle
+import tachiyomi.domain.browse.BrowseRow
+import tachiyomi.domain.browse.BrowseTitle
 import kotlinx.coroutines.launch
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -78,7 +78,7 @@ fun NekoBrowseTab() {
     val scope = rememberCoroutineScope()
     val noSource = stringResource(TLMR.strings.neko_no_mangadex)
 
-    val open: (DexTitle) -> Unit = { title ->
+    val open: (BrowseTitle) -> Unit = { title ->
         scope.launch {
             val id = viewModel.localMangaId(title)
             if (id != null) {
@@ -130,6 +130,7 @@ fun NekoBrowseTab() {
         // Friendly state while the default sources install, or why they could not
         val banner = when {
             state.waitingForSource || sources.working -> stringResource(TLMR.strings.neko_setting_up)
+            state.offline && state.page == NekoBrowsePage.HOME -> stringResource(TLMR.strings.neko_offline_cached)
             sources.error != null -> sources.error
             else -> null
         }
@@ -169,19 +170,19 @@ fun NekoBrowseTab() {
 }
 
 @Composable
-private fun NekoBrowseHome(rows: List<DexRow>, onOpen: (DexTitle) -> Unit, onRandom: () -> Unit) {
+private fun NekoBrowseHome(rows: List<BrowseRow>, onOpen: (BrowseTitle) -> Unit, onRandom: () -> Unit) {
     val config = LocalConfiguration.current
     val coverSize = remember(config) { (maxOf(config.screenHeightDp, config.screenWidthDp) / 5).dp }
     val header = MaterialTheme.colorScheme.primary
 
     LazyColumn(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 72.dp)) {
-        items(rows, key = { it.kind }) { row ->
+        items(rows, key = { it.key }) { row ->
             NekoRowHeader(row.title, header, onClick = null)
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                items(row.titles, key = { it.uuid }) { title ->
+                items(row.titles, key = { it.id }) { title ->
                     NekoCoverCard(title, coverSize, onClick = { onOpen(title) })
                 }
             }
@@ -213,7 +214,7 @@ private fun NekoRowHeader(text: String, color: androidx.compose.ui.graphics.Colo
 }
 
 @Composable
-internal fun NekoCoverCard(title: DexTitle, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+internal fun NekoCoverCard(title: BrowseTitle, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .width(size)
@@ -258,12 +259,12 @@ internal fun NekoCoverCard(title: DexTitle, size: androidx.compose.ui.unit.Dp, o
 @Composable
 private fun NekoBrowseSearch(
     query: String,
-    results: List<DexTitle>,
+    results: List<BrowseTitle>,
     loading: Boolean,
     error: Boolean,
     onSearch: (String) -> Unit,
     onLoadMore: () -> Unit,
-    onOpen: (DexTitle) -> Unit,
+    onOpen: (BrowseTitle) -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf(query) }
     Column(Modifier.fillMaxSize()) {
@@ -295,7 +296,7 @@ private fun NekoBrowseSearch(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(results, key = { it.uuid }) { title ->
+                items(results, key = { it.id }) { title ->
                     NekoCoverCard(title, size = 120.dp, onClick = { onOpen(title) })
                 }
             }

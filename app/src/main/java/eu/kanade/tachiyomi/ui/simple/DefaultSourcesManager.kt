@@ -105,6 +105,10 @@ class DefaultSourcesManager(
         }.onFailure { logcat(LogPriority.WARN, it) { "default sources config fetch failed" } }
     }
 
+    /** The configured entries of a content key, in order, without the ones marked dead. */
+    fun liveEntries(key: String): List<ManagedEntry> =
+        config().entries(key).filterNot { it.id in health.dead() }
+
     /** The managed entry an installed extension package belongs to, if any. */
     fun entryForPackage(pkg: String): ManagedEntry? =
         ALL_KEYS.flatMap { config().entries(it) }.firstOrNull { it.pkg == pkg }
