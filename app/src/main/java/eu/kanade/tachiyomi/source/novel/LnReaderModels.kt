@@ -24,7 +24,23 @@ data class InstalledLnReaderPlugin(
     val iconUrl: String? = null,
     val script: String,
     val enabled: Boolean = true,
+    /** Index URL of the store this plugin was installed from; blank for plugins installed before stores existed. */
+    val storeUrl: String = "",
 )
+
+/** A user-managed LNReader plugin repository (a `plugins.min.json` index). */
+@Serializable
+data class NovelPluginStore(
+    val url: String,
+    val name: String,
+    val enabled: Boolean = true,
+)
+
+sealed interface NovelStoreCatalog {
+    data object Loading : NovelStoreCatalog
+    data class Loaded(val plugins: List<LnReaderPluginIndexItem>) : NovelStoreCatalog
+    data class Failed(val message: String) : NovelStoreCatalog
+}
 
 @Serializable
 data class LnNovelItem(

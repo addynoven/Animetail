@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.ExtensionStoresRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.NovelStoresRoute
 import mihon.domain.extension.model.ContentWarning
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
@@ -41,6 +42,7 @@ data object SettingsBrowseScreen : SearchableSettings {
 
         val mangaReposCount by getMangaExtensionStoreCountAsFlow.subscribe().collectAsState(0)
         val animeReposCount by getAnimeExtensionStoreCountAsFlow.subscribe().collectAsState(0)
+        val novelStores by remember { context.appGraph.lnReaderPluginStore.storesFlow }.collectAsState()
 
         // SY -->
         val scope = rememberCoroutineScope()
@@ -148,10 +150,14 @@ data object SettingsBrowseScreen : SearchableSettings {
                         },
                     ),
                     Preference.PreferenceItem.TextPreference(
-                        title = stringResource(TLMR.strings.pref_category_novels),
-                        subtitle = context.appGraph.lnReaderPluginStore.getRepoUrl(),
+                        title = stringResource(TLMR.strings.label_novel_stores),
+                        subtitle = pluralStringResource(
+                            TLMR.plurals.novel_stores_count,
+                            novelStores.size,
+                            novelStores.size,
+                        ),
                         onClick = {
-                            navigator.push(SettingsNovelsScreen)
+                            navigator.push(NovelStoresRoute)
                         },
                     ),
                 ),

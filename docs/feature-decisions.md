@@ -15,6 +15,7 @@ Verdicts below are the user's, not inferred.
 | G6 | Manga Feed / multi-source latest | Komikku | ✅ accepted (anime Feed already exists) |
 | G8 | Source-website suggestions strip | Komikku | ✅ accepted |
 | G9 | Docked Read/Resume button | Komikku | ✅ accepted |
+| N1 | Novel plugin stores screen (2026-12-10) | Custom | Settings → Browse → *Novel plugin stores*, Settings → Novel plugins, and Browse → Novels ⋮ menu. Add/remove/disable LNReader `plugins.min.json` repos (an added URL is fetched and must list plugins), tap a store to browse and install/update/uninstall its plugins. Seeded with the default LNReader v3.0.0 repo once (a custom URL from the old single-repo setting is migrated as a second store). The Novels tab lists plugins of all enabled stores and has *Update all*. Removing a store keeps the plugins installed from it. Not wired into backups or deep links. **Not yet device-tested.** |
 
 ---
 

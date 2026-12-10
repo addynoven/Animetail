@@ -27,6 +27,7 @@
 | T-13 | Dynamic launcher shortcuts — resume last read/watched (`G20`) | System · Shortcuts | J2K | Off (Settings toggle) | ✅ In use (6 h daily use, 2026-12-08) |
 | T-14 | Combined Recents feed/tab option (`G14`) | Navigation · Power-user | J2K | Off (Settings toggle) | ✅ In use (6 h daily use, 2026-12-08) |
 | T-15 | Fast-scroll thumb on Browse lists/grids (`G21`) | Browse · Power-user | Komikku | Off (Settings toggle) | ✅ In use (6 h daily use, 2026-12-08) |
+| T-16 | Novel plugin stores screen (add/remove LNReader repos, browse + install per store) | Browse · Novels | Custom | Always on | 🚧 Built 2026-12-10, compiles; needs device test (add/remove store, install/update/uninstall, migration of old repo URL) |
 
 ### Fork Audit Notes (G1–G21)
 - **Already in Animetail (no work needed):** `G4` Smart background (`ReaderTheme.AUTOMATIC`), `G8-A` Source-scraped Related strip (`RelatedMangasRow` / `RelatedAnimesScreen`), `G9` Docked Read/Resume FAB (`SmallExtendedFloatingActionButton`).

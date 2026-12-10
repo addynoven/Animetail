@@ -2,22 +2,22 @@ package mihon.core.navigation
 
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
-import eu.kanade.presentation.more.settings.screen.DiscordAccountsScreen
 import eu.kanade.presentation.entries.RecommendsScreen
+import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
 import eu.kanade.presentation.more.LibraryUpdateErrorScreen
+import eu.kanade.presentation.more.settings.screen.DiscordAccountsScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAdvancedScreen
-import eu.kanade.presentation.more.settings.screen.SettingsEhScreen
-import eu.kanade.presentation.more.settings.screen.SettingsNovelsScreen
-import eu.kanade.presentation.more.settings.screen.SettingsPowerUserScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
 import eu.kanade.presentation.more.settings.screen.SettingsConnectionsScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDiscordScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDownloadScreen
+import eu.kanade.presentation.more.settings.screen.SettingsEhScreen
 import eu.kanade.presentation.more.settings.screen.SettingsLibraryScreen
 import eu.kanade.presentation.more.settings.screen.SettingsMainScreen
+import eu.kanade.presentation.more.settings.screen.SettingsNovelsScreen
+import eu.kanade.presentation.more.settings.screen.SettingsPowerUserScreen
 import eu.kanade.presentation.more.settings.screen.SettingsReaderScreen
 import eu.kanade.presentation.more.settings.screen.SettingsSearchScreen
 import eu.kanade.presentation.more.settings.screen.SettingsSecurityScreen
@@ -29,6 +29,8 @@ import eu.kanade.presentation.more.settings.screen.advanced.ClearDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.appearance.AppCustomThemeColorPickerScreen
 import eu.kanade.presentation.more.settings.screen.appearance.AppLanguageScreen
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoresScreen
+import eu.kanade.presentation.more.settings.screen.browse.NovelStorePluginsScreen
+import eu.kanade.presentation.more.settings.screen.browse.NovelStoresScreen
 import eu.kanade.presentation.more.settings.screen.data.CreateBackupScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.data.SyncSettingsSelector
@@ -348,6 +350,12 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<ExtensionStoresRoute> { route ->
         ExtensionStoresScreen(route.isManga)
+    }
+    entry<NovelStoresRoute> {
+        NovelStoresScreen()
+    }
+    entry<NovelStorePluginsRoute> { route ->
+        NovelStorePluginsScreen(route.storeUrl)
     }
     entry<OpenSourceLicensesRoute> {
         OpenSourceLicensesScreen()
