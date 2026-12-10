@@ -27,7 +27,7 @@ if [ -z "$SAFE_GRADLE" ] && [ -z "$CI" ] && [ -z "$ALLOW_UNSAFE_GRADLE" ]; then
     *)
       _sb_dir=$( cd "$( dirname "$0" )" && pwd -P )
       if [ -x "$_sb_dir/scripts/safe-build.sh" ]; then
-        echo "[gradlew] routing through scripts/safe-build.sh (production server guard, see docs/RULES.md rule 13)" >&2
+        echo "[gradlew] routing through scripts/safe-build.sh (production server guard, see docs/RULES.md rule 13). To build and install on the emulator use scripts/dev-install.sh" >&2
         exec "$_sb_dir/scripts/safe-build.sh" "$@"
       fi
       ;;

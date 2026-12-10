@@ -5,7 +5,14 @@
 #   - single-process (no Gradle daemon, no separate Kotlin daemon), memory-capped
 #   - low priority (nice/ionice), and refused when RAM is already tight
 # Usage: scripts/safe-build.sh :app:assembleDebug [more gradle args]
+# To build and install the debug APK on the emulator use scripts/dev-install.sh
 set -euo pipefail
+
+if [ "$#" -eq 0 ]; then
+  echo "Usage: scripts/safe-build.sh <gradle tasks> [args], e.g. scripts/safe-build.sh :app:assembleDebug" >&2
+  echo "To build and install on the emulator use scripts/dev-install.sh" >&2
+  exit 2
+fi
 export JAVA_HOME="${SAFE_JAVA_HOME:-/opt/android-studio/jbr}"   # Android Studio JDK: the only one that can compile this project
 LOCK=/tmp/safe-gradle.lock   # shared with ~/.local/bin/safe-gradle so every build on this PC is serialized
 MIN_AVAIL_MB=4500
@@ -19,7 +26,7 @@ if ! flock -n 9; then
 fi
 
 if [ "$(avail_mb)" -lt "$MIN_AVAIL_MB" ]; then
-  echo "[safe-build] only $(avail_mb) MB RAM available (< ${MIN_AVAIL_MB}). Refusing to build; free memory first." >&2
+  echo "[safe-build] only $(avail_mb) MB RAM available (< ${MIN_AVAIL_MB}). Refusing to build; free memory first. To build and install on the emulator use scripts/dev-install.sh" >&2
   exit 76
 fi
 

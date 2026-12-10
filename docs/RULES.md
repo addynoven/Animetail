@@ -55,6 +55,7 @@ Package `com.dark.animetailv2`. Architecture and build commands are in `CLAUDE.m
     run with a clear "BUILD BLOCKED" message (IDE and CI are allowed). Humans can bypass
     with `ALLOW_UNSAFE_GRADLE=1`; agents must never. Keep the 5-minute idle-daemon timeout
     in `~/.gradle/gradle.properties`.
+    To build and install the debug APK on the Mac emulator, run `scripts/dev-install.sh` (it goes through `safe-build.sh`).
     Batch work and build once. Do not start parallel workers that each build. If a build is
     refused or waits, wait; do not bypass the script. Check `syshealth --json` before a big
     build. History: on 2026-12-10 two workers built at once and spawned up to four 4 GB
