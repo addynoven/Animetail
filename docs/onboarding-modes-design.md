@@ -44,6 +44,14 @@ Changes from the design above:
 
 Not verified: any on-device behaviour (wizard flow, tab switching, restore, theme of the new cards, TalkBack roles). The owner's checklist in §13 still applies, minus the source-dependent items.
 
+### 0.2 Simple shell vs Neko (2026-12-10, batch 3 pass 1)
+
+Studied Neko at commit 83d445a (Apache-2.0). Its shell: a Material3 `NavigationBar` (`BottomBar.kt`) over a short `NavigationItem` list (Library, Recents/Feed, Browse, More), a search-first Browse home (rows of covers, one search field), a library grid, and a flat More list. Search results are titles, not sources.
+
+What Simple does the same: three tabs (Home, Library, More) on a plain Material3 bar; Home leads with a search field; results are title cards with a small "from <source>" caption; no Browse/extension/source screens; Library holds updates and history; More starts with the mode switch.
+
+Deviations (honest): Neko's screens are built on its own MVVM/MangaDex data layer (`DisplayManga`, `BrowseHomePage`, its theme and cover components), so they could not be copied and rewired within this pass. Only `BottomBar.kt` was adapted (as `SimpleBottomBar.kt`, header and `NOTICE` entry added). Home, search and library reuse this app's own screens (`HomeFeedScreen`, `AnimeLibraryTab`/`MangaLibraryTab`/`RecentsTab`) with Simple-only wrappers in `ui/simple/`. No Neko name, logo, icons or strings are used. Advanced code only gained mode checks.
+
 ## 1. Findings that contradict or complicate the owner's assumptions
 
 1. **The anime defaults are third-party repos with a DMCA history, and one fallback is weak.** `yuzono/aniyomi-extensions` (the *source* repo of the Yūzōnō index that carries Anikoto and Re:ANIME) is blocked by GitHub for a Crunchyroll DMCA notice (blocked 2026-02-05; the API returns HTTP 451). The *index* repo `yuzono/anime-repo` is still live and updated today, and the APKs still download (HTTP 200), but nobody can audit or rebuild them from source. Gogoanime exists only in SalmanBappi's repo (a one-person repo), version 16.10, pointing at `gogoanime.or.at`, an unofficial clone. The original Aniyomi Gogoanime/Anitaku source was removed on 2025-08-04 ("RIP Big 3: FMovies, DramaCool, GogoAnime/Anitaku"). Treat Gogoanime as unverified-working.

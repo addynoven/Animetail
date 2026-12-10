@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.more
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -21,7 +22,10 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.currentNavigationStyle
 import eu.kanade.presentation.more.MoreScreen
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
+import eu.kanade.presentation.more.settings.screen.SettingsContentModeScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
+import mihon.app.di.appGraph
+import tachiyomi.presentation.core.util.collectAsState as collectPreferenceAsState
 import eu.kanade.presentation.more.settings.screen.player.openPlayerSettings
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
@@ -54,6 +58,8 @@ fun MoreTab() {
     val downloadQueueState by viewModel.downloadQueueState.collectAsState()
     val navStyle = currentNavigationStyle()
     val twoPane = isTabletUi()
+    val modePreferences = remember { context.appGraph.modePreferences }
+    val appMode by modePreferences.appMode.collectPreferenceAsState()
 
     MoreScreen(
         downloadQueueStateProvider = { downloadQueueState },
@@ -66,6 +72,9 @@ fun MoreTab() {
         showNavHistory = viewModel.showNavHistory,
         // SY <--
         navStyle = navStyle,
+        appMode = appMode,
+        onAppModeChange = { modePreferences.setMode(it) },
+        onClickContentTypes = { navigator.openSettings(SettingsContentModeScreen, twoPane = twoPane) },
         onClickAlt = { navigator.push(navStyle.moreTab) },
         onClickDownloadQueue = { navigator.push(DownloadQueueRoute) },
         onClickCategories = { navigator.push(CategoryRoute) },

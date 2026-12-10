@@ -1,11 +1,22 @@
 package eu.kanade.presentation.more
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VideoSettings
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import eu.kanade.domain.ui.model.AppMode
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
@@ -47,6 +58,9 @@ fun MoreScreen(
     showNavHistory: Boolean,
     // SY <--
     navStyle: NavStyle,
+    appMode: AppMode,
+    onAppModeChange: (AppMode) -> Unit,
+    onClickContentTypes: () -> Unit,
     onClickAlt: () -> Unit,
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
@@ -69,6 +83,56 @@ fun MoreScreen(
                     iconPadding = PaddingValues(vertical = 32.dp),
                 )
             }
+            // One tap to switch between Simple and the full app, one more to choose what is shown.
+            // This only changes what is visible, the library, history and downloads are never touched.
+            item {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(
+                        text = stringResource(TLMR.strings.simple_mode_title),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        listOf(AppMode.SIMPLE, AppMode.ADVANCED).forEachIndexed { index, mode ->
+                            SegmentedButton(
+                                selected = appMode == mode,
+                                onClick = { onAppModeChange(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (mode == AppMode.SIMPLE) {
+                                            TLMR.strings.simple_mode_simple
+                                        } else {
+                                            TLMR.strings.simple_mode_full
+                                        },
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = stringResource(
+                            if (appMode == AppMode.SIMPLE) {
+                                TLMR.strings.simple_mode_summary_simple
+                            } else {
+                                TLMR.strings.simple_mode_summary_full
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(TLMR.strings.simple_choose_content),
+                    subtitle = stringResource(TLMR.strings.simple_choose_content_summary),
+                    icon = Icons.Outlined.Tune,
+                    onPreferenceClick = onClickContentTypes,
+                )
+            }
+            item { HorizontalDivider() }
             item {
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.label_downloaded_only),
@@ -90,12 +154,15 @@ fun MoreScreen(
 
             item { HorizontalDivider() }
 
-            item {
-                TextPreferenceWidget(
-                    title = navStyle.moreTab.options(isSelected = false).title,
-                    icon = navStyle.moreIcon,
-                    onPreferenceClick = onClickAlt,
-                )
+            // Simple has no tab that moves into More
+            if (appMode == AppMode.ADVANCED) {
+                item {
+                    TextPreferenceWidget(
+                        title = navStyle.moreTab.options(isSelected = false).title,
+                        icon = navStyle.moreIcon,
+                        onPreferenceClick = onClickAlt,
+                    )
+                }
             }
 
             item {

@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import eu.kanade.domain.ui.model.AppMode
 import eu.kanade.presentation.more.onboarding.OnboardingScreen
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
@@ -44,9 +43,10 @@ fun OnboardingScreen() {
 
     OnboardingScreen(
         onComplete = { mode, visibility ->
-            modePreferences.appMode.set(mode)
-            // Advanced keeps whatever content types are shown, only Simple asks which to show
-            if (mode == AppMode.SIMPLE) modePreferences.setVisibility(visibility)
+            // Both modes pick content types (Advanced starts with everything on); Live TV is only offered
+            // in Advanced, so in Simple its stored choice is passed through untouched
+            modePreferences.setVisibility(visibility)
+            modePreferences.setMode(mode)
             finishOnboarding()
         },
         onRestoreBackup = {

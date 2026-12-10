@@ -1,0 +1,6 @@
+Neon Manga includes code adapted from third-party projects.
+
+Neko (https://github.com/nekomangaorg/Neko), Apache License 2.0
+  Used as the model for the Simple mode shell (bottom bar layout:
+  eu/kanade/tachiyomi/ui/simple/SimpleBottomBar.kt). The Neko name, logo,
+  icons and translation strings are not used.

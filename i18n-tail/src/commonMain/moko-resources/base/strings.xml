@@ -542,6 +542,23 @@
     <string name="pref_content_types_summary">Hiding something only hides it. Your library, history and downloads stay as they are.</string>
     <string name="pref_content_keep_one">At least one has to stay on</string>
     <string name="pref_rerun_setup">Run the setup again</string>
+    <!-- Simple mode shell -->
+    <string name="simple_search_hint">Search titles</string>
+    <string name="simple_from_source">from %1$s · %2$s</string>
+    <string name="simple_kind_manga">Manga</string>
+    <string name="simple_kind_novel">Novel</string>
+    <string name="simple_kind_video">Video</string>
+    <string name="simple_no_sources">Still setting things up. Try again in a moment.</string>
+    <string name="simple_library_watch">Watch</string>
+    <string name="simple_library_read">Read</string>
+    <string name="simple_library_recent">Recent</string>
+    <string name="simple_mode_title">How the app looks</string>
+    <string name="simple_mode_simple">Simple</string>
+    <string name="simple_mode_full">Full app</string>
+    <string name="simple_mode_summary_simple">Search first, only what you picked. Switch any time, your library stays.</string>
+    <string name="simple_mode_summary_full">Every screen and setting. Switch any time, your library stays.</string>
+    <string name="simple_choose_content">Choose what to show</string>
+    <string name="simple_choose_content_summary">Manga, novels, anime and movies</string>
     <!-- Plain errors (Simple mode) -->
     <string name="plain_error_offline">You\'re offline. Check your connection and try again.</string>
     <string name="plain_error_timeout">That took too long. The site is slow right now, try again.</string>

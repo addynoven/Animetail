@@ -31,17 +31,50 @@ class ContentVisibilityTest {
     @Test
     fun `visibility round trips through preferences`() {
         val prefs = ModePreferences(InMemoryPreferenceStore())
-        prefs.setVisibility(ContentVisibility.SimpleDefault)
-        assertEquals(ContentVisibility.SimpleDefault, prefs.visibility())
+        val chosen = ContentVisibility(manga = true, novels = false, anime = true, live = false)
+        prefs.setVisibility(chosen)
+        assertEquals(chosen, prefs.visibility())
         assertFalse(prefs.showLive.get())
     }
 
     @Test
-    fun `simple default leaves live tv off`() {
-        val v = ContentVisibility.SimpleDefault
-        assertTrue(v.manga && v.novels && v.anime)
-        assertFalse(v.live)
-        assertEquals(listOf(WatchSubTab.VIDEOS), v.watchSubTabs)
+    fun `live tv is not offered in simple and comes back in advanced`() {
+        val prefs = ModePreferences(InMemoryPreferenceStore())
+        prefs.setMode(AppMode.SIMPLE)
+        assertFalse(prefs.visibility().live)
+        assertEquals(listOf(WatchSubTab.VIDEOS), prefs.visibility().watchSubTabs)
+        assertTrue(prefs.showLive.get()) // the stored choice is untouched
+        prefs.setMode(AppMode.ADVANCED)
+        assertTrue(prefs.visibility().live)
+    }
+
+    @Test
+    fun `switching to simple with only live on does not leave an empty app`() {
+        val prefs = ModePreferences(InMemoryPreferenceStore())
+        prefs.setVisibility(ContentVisibility(manga = false, novels = false, anime = false, live = true))
+        prefs.setMode(AppMode.SIMPLE)
+        assertTrue(prefs.visibility().anyVisible)
+        assertTrue(prefs.visibility().manga && prefs.visibility().anime)
+    }
+
+    @Test
+    fun `switching mode never changes the other choices`() {
+        val prefs = ModePreferences(InMemoryPreferenceStore())
+        val chosen = ContentVisibility(manga = true, novels = false, anime = true, live = true)
+        prefs.setVisibility(chosen)
+        prefs.setMode(AppMode.SIMPLE)
+        prefs.setMode(AppMode.ADVANCED)
+        assertEquals(chosen, prefs.storedVisibility())
+    }
+
+    @Test
+    fun `offered content types per mode`() {
+        assertEquals(
+            listOf(ContentKind.MANGA, ContentKind.NOVELS, ContentKind.ANIME),
+            ContentVisibility.offeredIn(AppMode.SIMPLE),
+        )
+        assertEquals(ContentKind.entries, ContentVisibility.offeredIn(AppMode.ADVANCED))
+        assertEquals(ContentKind.entries, ContentVisibility.offeredIn(null))
     }
 
     @Test
@@ -89,10 +122,11 @@ class ContentVisibilityTest {
     }
 
     @Test
-    fun `advanced wizard is the existing steps behind the mode question`() {
+    fun `advanced wizard is the existing steps behind the mode and content questions`() {
         assertEquals(
             listOf(
                 OnboardingStepKind.MODE,
+                OnboardingStepKind.CONTENT_TYPES,
                 OnboardingStepKind.THEME,
                 OnboardingStepKind.STORAGE,
                 OnboardingStepKind.PERMISSION,

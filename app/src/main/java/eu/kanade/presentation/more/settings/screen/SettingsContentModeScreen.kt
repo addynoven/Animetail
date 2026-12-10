@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.ui.model.AppMode
 import eu.kanade.domain.ui.model.ContentKind
 import eu.kanade.presentation.more.settings.Preference
+import tachiyomi.presentation.core.util.collectAsState
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.LocalNavigator
@@ -34,6 +35,7 @@ data object SettingsContentModeScreen : SearchableSettings {
         val modePreferences = remember { context.appGraph.modePreferences }
         val visibility by remember { modePreferences.visibilityFlow() }
             .collectAsState(initial = remember { modePreferences.visibility() })
+        val mode by modePreferences.appMode.collectAsState()
 
         // The last visible content type can't be switched off, otherwise the app would be empty
         fun switch(kind: ContentKind, pref: tachiyomi.core.common.preference.Preference<Boolean>, title: String) =
@@ -52,21 +54,31 @@ data object SettingsContentModeScreen : SearchableSettings {
                     AppMode.ADVANCED to stringResource(TLMR.strings.pref_app_mode_advanced),
                 ),
                 title = stringResource(TLMR.strings.pref_app_mode),
+                // setMode keeps the app from ending up with nothing to show
+                onValueChanged = {
+                    modePreferences.setMode(it)
+                    false
+                },
             ),
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(TLMR.strings.pref_app_mode_summary),
             ),
             Preference.PreferenceGroup(
                 title = stringResource(TLMR.strings.pref_content_types),
-                preferenceItems = listOf(
-                    switch(ContentKind.MANGA, modePreferences.showManga, stringResource(TLMR.strings.content_type_manga)),
-                    switch(ContentKind.NOVELS, modePreferences.showNovels, stringResource(TLMR.strings.content_type_novels)),
-                    switch(ContentKind.ANIME, modePreferences.showAnime, stringResource(TLMR.strings.content_type_anime)),
-                    switch(ContentKind.LIVE, modePreferences.showLive, stringResource(TLMR.strings.content_type_live)),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(TLMR.strings.pref_content_types_summary),
-                    ),
-                ),
+                preferenceItems = buildList<Preference.PreferenceItem<out Any>> {
+                    add(switch(ContentKind.MANGA, modePreferences.showManga, stringResource(TLMR.strings.content_type_manga)))
+                    add(switch(ContentKind.NOVELS, modePreferences.showNovels, stringResource(TLMR.strings.content_type_novels)))
+                    add(switch(ContentKind.ANIME, modePreferences.showAnime, stringResource(TLMR.strings.content_type_anime)))
+                    // Live TV is Advanced only
+                    if (mode == AppMode.ADVANCED) {
+                        add(switch(ContentKind.LIVE, modePreferences.showLive, stringResource(TLMR.strings.content_type_live)))
+                    }
+                    add(
+                        Preference.PreferenceItem.TextPreference(
+                            title = stringResource(TLMR.strings.pref_content_types_summary),
+                        ),
+                    )
+                },
             ),
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(TLMR.strings.pref_rerun_setup),

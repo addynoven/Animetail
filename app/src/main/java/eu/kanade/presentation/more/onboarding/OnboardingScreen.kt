@@ -51,7 +51,7 @@ fun OnboardingScreen(
         mutableStateOf(if (alreadyOnboarded) modePreferences.appMode.get().name else null)
     }
     val initial = remember {
-        if (alreadyOnboarded) modePreferences.visibility() else ContentVisibility.SimpleDefault
+        if (alreadyOnboarded) modePreferences.storedVisibility() else ContentVisibility()
     }
     var manga by rememberSaveable { mutableStateOf(initial.manga) }
     var novels by rememberSaveable { mutableStateOf(initial.novels) }
@@ -69,6 +69,7 @@ fun OnboardingScreen(
                 onRestoreBackup = onRestoreBackup,
             ),
             OnboardingStepKind.CONTENT_TYPES to ContentTypesStep(
+                mode = { modeName?.let { AppMode.valueOf(it) } },
                 visibility = { ContentVisibility(manga = manga, novels = novels, anime = anime, live = live) },
                 onChange = {
                     manga = it.manga
