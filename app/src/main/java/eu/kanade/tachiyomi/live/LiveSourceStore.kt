@@ -40,12 +40,18 @@ class LiveSourceStore(preferenceStore: PreferenceStore) {
     private fun loadSources(): List<LiveSource> {
         val raw = sourcesPref.get()
         // First run: seed the defaults. Later runs keep whatever the user did, including removed seeds.
-        if (raw.isEmpty()) return DEFAULT_SOURCES.also { saveSources(it) }
+        if (raw.isEmpty()) return DEFAULT_SOURCES.also { persistSources(it) }
         return load(raw, LiveSource.serializer())
     }
 
-    private fun saveSources(list: List<LiveSource>) {
+    // Only writes the pref. loadSources() runs while _sources is still being constructed,
+    // so it must not touch the flow (that was a NullPointerException on first run).
+    private fun persistSources(list: List<LiveSource>) {
         sourcesPref.set(json.encodeToString(ListSerializer(LiveSource.serializer()), list))
+    }
+
+    private fun saveSources(list: List<LiveSource>) {
+        persistSources(list)
         _sources.value = list
     }
 
