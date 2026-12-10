@@ -49,6 +49,12 @@ Package `com.dark.animetailv2`. Architecture and build commands are in `CLAUDE.m
     Use `scripts/safe-build.sh <tasks>` (or the system-wide `safe-gradle <tasks>`, same lock) for every build, test or lint run. It takes a
     machine-wide lock (a second build waits), runs with no daemon, a 3 GB heap cap, low CPU
     and IO priority, and refuses to start when less than ~4.5 GB RAM is available.
+    Enforcement is automatic: plain `./gradlew` in this repo routes itself through
+    `safe-build.sh`, and a system-wide Gradle init script
+    (`~/.gradle/init.d/10-safe-gradle-guard.init.gradle`) stops any other unguarded Gradle
+    run with a clear "BUILD BLOCKED" message (IDE and CI are allowed). Humans can bypass
+    with `ALLOW_UNSAFE_GRADLE=1`; agents must never. Keep the 5-minute idle-daemon timeout
+    in `~/.gradle/gradle.properties`.
     Batch work and build once. Do not start parallel workers that each build. If a build is
     refused or waits, wait; do not bypass the script. Check `syshealth --json` before a big
     build. History: on 2026-12-10 two workers built at once and spawned up to four 4 GB

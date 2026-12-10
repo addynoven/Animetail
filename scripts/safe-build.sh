@@ -24,7 +24,9 @@ if [ "$(avail_mb)" -lt "$MIN_AVAIL_MB" ]; then
 fi
 
 cd "$(dirname "$0")/.."
+export SAFE_GRADLE=1
 exec nice -n 19 ionice -c3 ./gradlew "$@" \
+  -Dsafe.gradle=1 \
   --no-daemon --max-workers=3 \
   -Dorg.gradle.jvmargs="-Xmx3g -XX:+UseSerialGC" \
   -Dkotlin.compiler.execution.strategy=in-process \
