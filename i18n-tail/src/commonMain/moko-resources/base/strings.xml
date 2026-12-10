@@ -576,6 +576,12 @@
     <string name="neko_browse_no_results">No results.</string>
     <string name="neko_home_page">Home page</string>
     <string name="neko_search">Search</string>
+    <string name="neko_feed_search">Search updates</string>
+    <string name="neko_feed_summary">Summary</string>
+    <string name="neko_feed_history">History</string>
+    <string name="neko_feed_updates">Updates</string>
+    <string name="neko_feed_continue">Continue reading</string>
+    <string name="neko_feed_empty">Nothing to show yet.</string>
     <string name="neko_artwork">Artwork</string>
     <string name="neko_similar">Similar titles</string>
     <string name="neko_tags">Tags:</string>

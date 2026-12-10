@@ -4,3 +4,6 @@ Neko (https://github.com/nekomangaorg/Neko), Apache License 2.0
   Used as the model for the Simple mode shell (bottom bar layout:
   eu/kanade/tachiyomi/ui/simple/SimpleBottomBar.kt). The Neko name, logo,
   icons and translation strings are not used.
+  Also adapted for the Simple manga screens (layout and MangaDex queries, rewritten on this app's data):
+  eu/kanade/tachiyomi/ui/simple/neko/ (Library, Browse, Feed, MangaDex client and models) and
+  eu/kanade/presentation/entries/manga/components/NekoMangaHeader.kt (title page header).

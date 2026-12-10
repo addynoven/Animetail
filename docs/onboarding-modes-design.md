@@ -64,6 +64,31 @@ Behaviour: only in Simple, runs when the mode or ticks change and at app start. 
 
 Deviations: Advanced does not install defaults. Novels "no install" was read as installing two LNReader plugins in-process from the default repo (no APK, no prompt); drop the novels entry to avoid that. Health only comes from Simple search results. Not run on a device. The private installer can fail while a store still has `NO_SIGNING_KEY`; that counts as a failure and falls to the next entry.
 
+### 0.4 Simple manga screens in the Neko style (2026-12-11, batch 4)
+
+Scope: only manga. When Simple is on and Manga is ticked, the bar is **Library / Feed / Browse** (no More tab). If Anime or Novels are ticked too, one extra tab "Anime & novels" shows the existing Simple library (Watch, Read, Recent). Without Manga ticked the old Simple shell (Home / Library / More) is unchanged. Advanced is untouched: only an optional, default-null parameter was added to the shared manga entry screen.
+
+Where things are (all under `ui/simple/neko/` unless noted; each file carries a Neko attribution header and the `NOTICE` lists them):
+
+- Shell: `TopLevelRoute.SimpleFeed`, `SimpleBrowse`, `SimpleOther` in `HomeScreen.kt`, all registered in the tab entry provider. The Library menu pushes `TopLevelRoute.More`, registered in `AppNavGraph.kt` (this is how a manga-only user reaches Settings, since there is no More tab).
+- Library (`NekoLibraryTab`): search pill with tune and overflow actions, a filter button row (Group by, Not started, In progress, Unread, Read, Completed, Ongoing, Bookmarked), empty state, cover grid. Reads and shows our own manga library (`GetLibraryManga`, our cover grid, our download counts). Tap opens our `MangaRoute`.
+- Browse (`NekoBrowseTab`, `NekoBrowseViewModel`, `dex/`): MangaDex home rows (Popular new titles, Latest uploads, Seasonal, Staff picks, Recently added), a Random row, and the floating "Home page | Search" pill with a paged search. **Decision:** a small OkHttp client (`MangaDexApi`) with Neko's DTOs, used for browse, search and the stats only. Reading and downloading stay on our pipeline: tapping a cover creates our own entry (`/manga/<uuid>`) through the installed MangaDex extension (`NetworkToLocalManga`) and opens the normal entry screen. Neko's Retrofit and result stack was not copied, it is much larger than the few queries needed.
+- Title page (`NekoMangaHeader`): blurred cover banner, title, author and artist, status, a line with flag, rating, follows and comment count (MangaDex statistics, loaded on open), buttons (favorite, Artwork, Similar titles, Track, Open in WebView), description with More/Less, tag chips. The chapter list below is our existing one, so download, read marks and swipe actions are unchanged. Phone layout only (the tablet layout keeps the standard header).
+- Feed (`NekoFeedTab`): search pill, floating "Summary | History | Updates" pill. Summary is two cover rows (continue reading, latest updates); History and Updates are our existing manga history and updates screens.
+
+Deviations (honest):
+
+1. **Not a file-for-file copy.** Neko's screens sit on its own view models, database and design system, so they were rewritten on our data using Neko's layout and, for the MangaDex queries and DTOs, its code. No Neko name, logo, icons or strings.
+2. **Library:** no multi-select, no category pager, no display-options sheet; "Group by" offers None and Category only; filters are plain toggles (no tri-state). A long press does nothing yet.
+3. **Browse:** no filter sheet (tags, demographics, status), no follows page, no "see all" screens when a row header is tapped, no MangaDex login. The content rating is fixed to safe and suggestive. The Neko Dev Picks row is replaced by MangaDex's own Staff picks list. The seasonal list comes from the same third-party static JSON Neko uses.
+4. **Title page:** the "Similar titles" button opens our existing related-titles screen, not Neko's MangaDex-based one. Stats show only when the entry is a MangaDex one. No comments screen, no merge/artwork gallery (Artwork opens the cover dialog).
+5. **Feed:** Summary has no "newly added" row; the search pill filters Summary and History only.
+6. **Theme feel:** uses the app's Material 3 theme (rounded search pill, tonal and toggle buttons, large row headers in the primary colour); Neko's colour themes and cover outline settings are not ported.
+7. Browse needs the MangaDex extension: until the default-sources job has installed it, tapping a cover shows a short message. Home rows and search work without it.
+8. No scheduled work was added, so nothing new runs in the `:error_handler` process.
+
+Not verified: nothing was run on a device or emulator, only `:app:compileDebugKotlin`.
+
 ## 1. Findings that contradict or complicate the owner's assumptions
 
 1. **The anime defaults are third-party repos with a DMCA history, and one fallback is weak.** `yuzono/aniyomi-extensions` (the *source* repo of the Yūzōnō index that carries Anikoto and Re:ANIME) is blocked by GitHub for a Crunchyroll DMCA notice (blocked 2026-02-05; the API returns HTTP 451). The *index* repo `yuzono/anime-repo` is still live and updated today, and the APKs still download (HTTP 200), but nobody can audit or rebuild them from source. Gogoanime exists only in SalmanBappi's repo (a one-person repo), version 16.10, pointing at `gogoanime.or.at`, an unofficial clone. The original Aniyomi Gogoanime/Anitaku source was removed on 2025-08-04 ("RIP Big 3: FMovies, DramaCool, GogoAnime/Anitaku"). Treat Gogoanime as unverified-working.

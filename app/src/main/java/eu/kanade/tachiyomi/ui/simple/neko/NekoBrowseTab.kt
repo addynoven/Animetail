@@ -124,8 +124,14 @@ fun NekoBrowseTab() {
         }
 
         NekoPill(
+            items = NekoBrowsePage.entries,
             selected = state.page,
             onSelect = viewModel::setPage,
+            label = {
+                stringResource(
+                    if (it == NekoBrowsePage.HOME) TLMR.strings.neko_home_page else TLMR.strings.neko_search,
+                )
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 8.dp),
@@ -178,7 +184,7 @@ private fun NekoRowHeader(text: String, color: androidx.compose.ui.graphics.Colo
 }
 
 @Composable
-private fun NekoCoverCard(title: DexTitle, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+internal fun NekoCoverCard(title: DexTitle, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .width(size)
@@ -256,11 +262,16 @@ private fun NekoBrowseSearch(
     }
 }
 
-/** The floating "Home page | Search" pill. */
+/** The floating pill of connected toggle buttons ("Home page | Search" here, "Summary | History | Updates" in the Feed). */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun NekoPill(selected: NekoBrowsePage, onSelect: (NekoBrowsePage) -> Unit, modifier: Modifier = Modifier) {
-    val items = NekoBrowsePage.entries
+internal fun <T> NekoPill(
+    items: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: @Composable (T) -> String,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -281,12 +292,7 @@ private fun NekoPill(selected: NekoBrowsePage, onSelect: (NekoBrowsePage) -> Uni
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
             ) {
-                Text(
-                    text = stringResource(
-                        if (item == NekoBrowsePage.HOME) TLMR.strings.neko_home_page else TLMR.strings.neko_search,
-                    ),
-                    fontWeight = FontWeight.Medium,
-                )
+                Text(text = label(item), fontWeight = FontWeight.Medium)
             }
         }
     }
