@@ -17,8 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,9 +50,11 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.novel.LnReaderPluginIndexItem
+import eu.kanade.tachiyomi.source.novel.LnReaderPluginStore
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.i18n.tail.TLMR
 
@@ -62,17 +65,19 @@ fun novelPluginsTab(): TabContent {
     val scope = rememberCoroutineScope()
 
     val installedPlugins by store.pluginsFlow.collectAsState()
+    var repoUrl by remember { mutableStateOf(store.getRepoUrl()) }
+    var showRepoDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var catalog by remember { mutableStateOf<List<LnReaderPluginIndexItem>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var installingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
-    fun reloadCatalog() {
+    fun reloadCatalog(url: String = repoUrl) {
         scope.launch {
             isLoading = true
             errorMsg = null
-            store.fetchCatalog()
+            store.fetchCatalog(url)
                 .onSuccess {
                     catalog = it
                     isLoading = false
@@ -84,13 +89,18 @@ fun novelPluginsTab(): TabContent {
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (catalog.isEmpty()) reloadCatalog()
+    LaunchedEffect(repoUrl) {
+        reloadCatalog(repoUrl)
     }
 
     return TabContent(
         titleRes = TLMR.strings.label_novel_plugins,
         actions = listOf(
+            AppBar.Action(
+                title = "Edit repo URL",
+                icon = MaterialSymbols.Rounded.Edit,
+                onClick = { showRepoDialog = true },
+            ),
             AppBar.Action(
                 title = "Refresh",
                 icon = MaterialSymbols.Rounded.Refresh,
@@ -261,6 +271,49 @@ fun novelPluginsTab(): TabContent {
                         }
                     }
                 }
+            }
+
+            if (showRepoDialog) {
+                var draftUrl by remember(repoUrl) { mutableStateOf(repoUrl) }
+                AlertDialog(
+                    onDismissRequest = { showRepoDialog = false },
+                    title = { Text("Novel Plugin Repository URL") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = draftUrl,
+                                onValueChange = { draftUrl = it },
+                                label = { Text("LNReader v3 plugins.min.json URL") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            TextButton(
+                                onClick = { draftUrl = LnReaderPluginStore.DEFAULT_REPO_URL },
+                            ) {
+                                Text("Reset to default LNReader v3.0.0 repo")
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val trimmed = draftUrl.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    store.setRepoUrl(trimmed)
+                                    repoUrl = trimmed
+                                }
+                                showRepoDialog = false
+                            },
+                        ) {
+                            Text("Save")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showRepoDialog = false }) {
+                            Text("Cancel")
+                        }
+                    },
+                )
             }
         },
     )

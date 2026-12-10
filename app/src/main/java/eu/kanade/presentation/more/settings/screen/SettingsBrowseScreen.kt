@@ -137,6 +137,13 @@ data object SettingsBrowseScreen : SearchableSettings {
                             navigator.push(ExtensionStoresRoute(isManga = true))
                         },
                     ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(TLMR.strings.pref_category_novels),
+                        subtitle = context.appGraph.lnReaderPluginStore.getRepoUrl(),
+                        onClick = {
+                            navigator.push(SettingsNovelsScreen)
+                        },
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

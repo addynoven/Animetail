@@ -261,10 +261,23 @@ class LnReaderQuickJsRunner(
                         attribs[m[1].toLowerCase()] = __decodeEntities(m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : (m[4] || '')));
                     }
                     if (this.h.onopentag) this.h.onopentag(tagName, attribs);
+                    if (!selfClosing && (tagName === 'script' || tagName === 'style')) {
+                        var closeTagRe = new RegExp('</' + tagName + '\\s*>', 'i');
+                        var rest = s.slice(i);
+                        var cm = closeTagRe.exec(rest);
+                        var rawEnd = cm ? i + cm.index : len;
+                        if (rawEnd > i && this.h.ontext) {
+                            this.h.ontext(s.slice(i, rawEnd));
+                        }
+                        if (this.h.onclosetag) this.h.onclosetag(tagName);
+                        i = cm ? rawEnd + cm[0].length : len;
+                        continue;
+                    }
                     if (selfClosing || this.isVoidElement(tagName)) {
                         if (this.h.onclosetag) this.h.onclosetag(tagName);
                     }
                 }
+                if (this.h.onend) this.h.onend();
             };
 
             function __require(name) {
