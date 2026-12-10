@@ -568,7 +568,9 @@
     <string name="neko_menu_update_library">Update library</string>
     <string name="neko_menu_settings">Settings</string>
     <string name="neko_menu_more">More</string>
-    <string name="neko_no_mangadex">Could not open this title. Tap it again to retry.</string>
+    <string name="neko_no_mangadex">No source has chapters for this title. Tap it again to retry.</string>
+    <string name="neko_looking_other_source">Looking for another source…</string>
+    <string name="neko_opened_from_other">No chapters on MangaDex for this title, opened from %1$s</string>
     <string name="neko_offline_cached">Offline, showing saved titles</string>
     <string name="neko_browse_error">Could not load MangaDex.</string>
     <string name="neko_setting_up">Setting up sources…</string>

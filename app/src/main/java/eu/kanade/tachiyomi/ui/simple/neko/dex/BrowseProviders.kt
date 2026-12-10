@@ -201,4 +201,34 @@ class PrefResolveStore(preferenceStore: PreferenceStore, private val json: Json)
             if (map.remove(normalizedTitle) != null) write(map)
         }
     }
+
+    // Negative results: "<title>|<candidateId>" -> epoch millis of when it had nothing; newest 300
+    private val deadPref = preferenceStore.getString(
+        tachiyomi.core.common.preference.Preference.appStateKey("simple_title_dead_sources"),
+        "{}",
+    )
+
+    private fun readDead(): MutableMap<String, Long> =
+        runCatching { json.decodeFromString<Map<String, Long>>(deadPref.get()).toMutableMap() }.getOrDefault(mutableMapOf())
+
+    override suspend fun markDead(normalizedTitle: String, candidateId: String, now: Long) {
+        synchronized(lock) {
+            val map = readDead()
+            val key = "$normalizedTitle|$candidateId"
+            map.remove(key)
+            map[key] = now
+            val trimmed = if (map.size > 300) map.entries.toList().takeLast(300).associate { it.key to it.value } else map
+            deadPref.set(json.encodeToString(trimmed))
+        }
+    }
+
+    override suspend fun deadSince(normalizedTitle: String, candidateId: String): Long? =
+        synchronized(lock) { readDead()["$normalizedTitle|$candidateId"] }
+
+    override suspend fun clearDead(normalizedTitle: String) {
+        synchronized(lock) {
+            val map = readDead()
+            if (map.keys.removeAll { it.startsWith("$normalizedTitle|") }) deadPref.set(json.encodeToString(map as Map<String, Long>))
+        }
+    }
 }

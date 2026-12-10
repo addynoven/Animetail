@@ -79,6 +79,10 @@ class NekoBrowseViewModel(
         val searchError: Boolean = false,
         /** True while a tapped title waits for the sources to finish installing. */
         val waitingForSource: Boolean = false,
+        /** Name of the source a title was opened from because MangaDex had no readable chapters. */
+        val fallbackNotice: String? = null,
+        /** Looking for another source because the first one had no chapters. */
+        val searchingOtherSource: Boolean = false,
     )
 
     private val api = MangaDexApi(network, json)
@@ -95,6 +99,7 @@ class NekoBrowseViewModel(
     private val resolver = TitleResolver(
         store = PrefResolveStore(preferenceStore, json),
         report = { entryId, ok -> defaultSources.report(entryId, ok) },
+        onSkipped = { _state.update { it.copy(searchingOtherSource = true) } },
     )
 
     private val _state = MutableStateFlow(State())
@@ -200,20 +205,52 @@ class NekoBrowseViewModel(
         }
 
         val dex = available.firstOrNull { it.entryId == MANGADEX_ENTRY }
-        if (title.mangadexId != null && dex != null) {
-            return create(dex.source, "/manga/${title.mangadexId}", title.title, title.coverUrl)
-        }
-
         val candidates = available.map { inst ->
-            ResolveCandidate(inst.entryId) { q ->
-                inst.source.getSearchManga(1, q, FilterList()).mangas
-                    .map { ResolveHit(it.title, it.url, it.thumbnail_url) }
+            val exact = if (inst.entryId == MANGADEX_ENTRY && title.mangadexId != null) {
+                ResolveHit(title.title, "/manga/${title.mangadexId}", title.coverUrl)
+            } else {
+                null
             }
+            ResolveCandidate(
+                id = inst.entryId,
+                search = { q ->
+                    inst.source.getSearchManga(1, q, FilterList()).mangas
+                        .map { ResolveHit(it.title, it.url, it.thumbnail_url) }
+                },
+                hasChapters = { hit -> hasReadableChapters(inst.source, hit) },
+                direct = exact,
+            )
         }
-        val resolved = resolver.resolve(title.title, candidates) ?: return null
+        _state.update { it.copy(fallbackNotice = null) }
+        _state.update { it.copy(searchingOtherSource = false) }
+        val resolved = try {
+            resolver.resolve(title.title, candidates)
+        } finally {
+            _state.update { it.copy(searchingOtherSource = false) }
+        }
+        if (resolved == null) {
+            // A tap after this is an explicit retry: look at every source again
+            resolver.forget(title.title)
+            return null
+        }
         val source = available.first { it.entryId == resolved.candidateId }.source
+        if (dex != null && resolved.candidateId != MANGADEX_ENTRY && title.mangadexId != null) {
+            val name = source.name
+            _state.update { it.copy(fallbackNotice = name) }
+        }
         return create(source, resolved.hit.url, resolved.hit.title, resolved.hit.thumbnailUrl ?: title.coverUrl)
     }
+
+    /** At least one chapter that the app can read itself (chapters that only link to another website do not count). */
+    private suspend fun hasReadableChapters(source: CatalogueSource, hit: ResolveHit): Boolean {
+        val sManga = SManga.create().apply {
+            url = hit.url
+            title = hit.title
+        }
+        return source.getChapterList(sManga).any { !it.url.startsWith("http", ignoreCase = true) }
+    }
+
+    fun dismissFallbackNotice() = _state.update { it.copy(fallbackNotice = null) }
 
     private suspend fun create(source: CatalogueSource, url: String, title: String, cover: String?): Long {
         val sManga = SManga.create().apply {

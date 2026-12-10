@@ -103,6 +103,14 @@ Limits: a remembered or exact-id mapping is not checked at tap time (making the 
 
 Tests (JVM, `:domain:testDebugUnitTest`): `BrowseChainTest` (order, fallback on failure and empty, fresh and stale cache, offline, breaker) and `TitleResolverTest` (order, skip on error, strict match, remembered mapping), 13 tests passing.
 
+### 0.6 Titles without chapters (2026-12-11)
+
+- Browse home rows, search and random send `hasAvailableChapters=true` and `availableTranslatedLanguage[]=<device language, en if unsure>`. Neko only does this for one row and an opt-in filter; Simple does it everywhere. `/manga/random` rejects those params (HTTP 400), so random draws up to 6 titles and keeps the first one that passes the same filter.
+- Chapters can exist but be external-only on MangaDex, so the filter is not enough. `TitleResolver` now checks `hasChapters` for every candidate (chapter list with at least one chapter whose url is not an `http` link). Zero chapters, no match or an error means that source is dead for that title: the next one is tried (MangaDex, MangaFire, Mangakakalot) and the first with chapters is opened. The check runs before navigating, so Back never lands on an empty entry.
+- Dead marks are stored per title and source with a 4 hour TTL (`simple_title_dead_sources`), so repeat taps do not re-query a source that had nothing. When every source fails the marks are cleared, so the next tap is a real retry. A remembered mapping is verified again at tap time.
+- UI: "Looking for another source..." banner while falling through, a toast saying which source was used, and "No source has chapters for this title. Tap it again to retry." if all fail.
+- Not done: an empty entry already in the library is left alone (no automatic migration).
+
 ## 1. Findings that contradict or complicate the owner's assumptions
 
 1. **The anime defaults are third-party repos with a DMCA history, and one fallback is weak.** `yuzono/aniyomi-extensions` (the *source* repo of the Yūzōnō index that carries Anikoto and Re:ANIME) is blocked by GitHub for a Crunchyroll DMCA notice (blocked 2026-02-05; the API returns HTTP 451). The *index* repo `yuzono/anime-repo` is still live and updated today, and the APKs still download (HTTP 200), but nobody can audit or rebuild them from source. Gogoanime exists only in SalmanBappi's repo (a one-person repo), version 16.10, pointing at `gogoanime.or.at`, an unofficial clone. The original Aniyomi Gogoanime/Anitaku source was removed on 2025-08-04 ("RIP Big 3: FMovies, DramaCool, GogoAnime/Anitaku"). Treat Gogoanime as unverified-working.

@@ -50,6 +50,8 @@ class DexBlockedException : java.io.IOException("MangaDex returned a challenge p
 class MangaDexApi(
     private val network: NetworkHelper,
     private val json: Json,
+    // MangaDex language code of the titles to show; only titles with chapters in it are listed
+    private val language: String = defaultLanguage(),
 ) {
     private val ratings = listOf("safe", "suggestive")
 
@@ -120,6 +122,9 @@ class MangaDexApi(
         val params = buildList {
             add("includes[]" to "cover_art")
             ratings.forEach { add("contentRating[]" to it) }
+            // Neko only hides empty titles in some rows; here every row, search and random hide them
+            add("hasAvailableChapters" to "true")
+            add("availableTranslatedLanguage[]" to language)
             addAll(extra)
         }
         return get(url("/manga", params))
@@ -134,7 +139,6 @@ class MangaDexApi(
             listOf(
                 "limit" to "20",
                 "order[followedCount]" to "desc",
-                "hasAvailableChapters" to "true",
                 "createdAtSince" to dateFormat.format(since),
             ),
         )
@@ -152,7 +156,7 @@ class MangaDexApi(
                     add("order[readableAt]" to "desc")
                     add("includeFutureUpdates" to "0")
                     add("limit" to "50")
-                    add("translatedLanguage[]" to "en")
+                    add("translatedLanguage[]" to language)
                     ratings.forEach { add("contentRating[]" to it) }
                 },
             ),
@@ -200,18 +204,27 @@ class MangaDexApi(
         return DexPage(dto.data.map { it.toTitle() }, dto.limit + dto.offset < dto.total)
     }
 
-    suspend fun random(): DexTitle? = runCatching {
-        val dto = get<MangaDto>(
-            url(
-                "/manga/random",
-                buildList {
-                    add("includes[]" to "cover_art")
-                    ratings.forEach { add("contentRating[]" to it) }
-                },
-            ),
-        )
-        dto.data.toTitle()
-    }.getOrNull()
+    /** /manga/random takes no chapter filter (400), so draw a few and keep the first one with chapters. */
+    suspend fun random(): DexTitle? {
+        repeat(RANDOM_TRIES) {
+            val candidate = runCatching {
+                get<MangaDto>(
+                    url(
+                        "/manga/random",
+                        buildList {
+                            add("includes[]" to "cover_art")
+                            ratings.forEach { add("contentRating[]" to it) }
+                        },
+                    ),
+                ).data
+            }.getOrNull() ?: return@repeat
+            val hasChapters = runCatching {
+                mangaList(listOf("limit" to "1", "ids[]" to candidate.id)).data.isNotEmpty()
+            }.getOrDefault(false)
+            if (hasChapters) return candidate.toTitle()
+        }
+        return null
+    }
 
     suspend fun details(uuid: String): DexDetails? = coroutineScope {
         val stats = async {
@@ -236,6 +249,16 @@ class MangaDexApi(
             ?: titles.values.firstNotNullOfOrNull { it } ?: ""
 
     companion object {
+        private const val RANDOM_TRIES = 6
+
+        /** The device language as a MangaDex language code, English when unsure. */
+        fun defaultLanguage(): String = when (val l = java.util.Locale.getDefault().language) {
+            "", "und" -> "en"
+            "in" -> "id"
+            "iw" -> "he"
+            else -> l
+        }
+
         private val UUID = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
         /** The MangaDex id in an entry url such as /manga/<uuid>, or null for any other source. */

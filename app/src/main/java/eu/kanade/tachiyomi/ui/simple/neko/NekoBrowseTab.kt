@@ -77,11 +77,17 @@ fun NekoBrowseTab() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val noSource = stringResource(TLMR.strings.neko_no_mangadex)
+    val openedFromOther = stringResource(TLMR.strings.neko_opened_from_other)
 
     val open: (BrowseTitle) -> Unit = { title ->
         scope.launch {
             val id = viewModel.localMangaId(title)
             if (id != null) {
+                // Opened after the check, so Back never lands on an empty entry
+                viewModel.state.value.fallbackNotice?.let {
+                    Toast.makeText(context, openedFromOther.replace("%1\$s", it), Toast.LENGTH_LONG).show()
+                    viewModel.dismissFallbackNotice()
+                }
                 navigator.push(MangaRoute(id, true))
             } else {
                 Toast.makeText(context, noSource, Toast.LENGTH_LONG).show()
@@ -129,6 +135,7 @@ fun NekoBrowseTab() {
 
         // Friendly state while the default sources install, or why they could not
         val banner = when {
+            state.searchingOtherSource -> stringResource(TLMR.strings.neko_looking_other_source)
             state.waitingForSource || sources.working -> stringResource(TLMR.strings.neko_setting_up)
             state.offline && state.page == NekoBrowsePage.HOME -> stringResource(TLMR.strings.neko_offline_cached)
             sources.error != null -> sources.error
