@@ -641,7 +641,7 @@ private fun AnimeScreenSmallImpl(
                         span = { GridItemSpan(maxLineSpan) },
                     ) {
                         ExpandableAnimeDescription(
-                            defaultExpandState = state.isFromSource,
+                            defaultExpandState = false,
                             description = state.anime.description,
                             tagsProvider = { state.anime.genre },
                             notes = state.anime.notes,
