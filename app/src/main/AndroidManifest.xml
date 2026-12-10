@@ -324,6 +324,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".ui.reader.NovelReaderActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false" />
+
+        <activity
             android:name="com.discord.socialsdk.AuthenticationActivity"
             android:exported="true"
             android:launchMode="singleTask">

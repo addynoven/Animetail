@@ -8,6 +8,9 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
+import eu.kanade.tachiyomi.source.novel.InstalledLnReaderPlugin
+import eu.kanade.tachiyomi.source.novel.LnReaderNovelSource
+import eu.kanade.tachiyomi.source.novel.LnReaderPluginStore
 import eu.kanade.tachiyomi.source.online.HttpSource
 import exh.source.EHentaiSource
 import exh.source.ExhPreferences
@@ -37,6 +40,7 @@ class AndroidMangaSourceManager(
     private val localSource: LocalMangaSource,
     private val downloadManager: Lazy<MangaDownloadManager>,
     private val exhPreferences: ExhPreferences,
+    private val lnReaderPluginStore: LnReaderPluginStore,
 ) : MangaSourceManager {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -61,9 +65,10 @@ class AndroidMangaSourceManager(
                 extensionManager.loadedExtensionsFlow,
                 exhPreferences.enableEHentai().changes(),
                 exhPreferences.enableExhentai().changes(),
-            ) { extensions, ehEnabled, exEnabled ->
-                Triple(extensions, ehEnabled, exEnabled)
-            }.collectLatest { (extensions, ehEnabled, exEnabled) ->
+                lnReaderPluginStore.pluginsFlow,
+            ) { extensions, ehEnabled, exEnabled, novelPlugins ->
+                LoadedSourcesInput(extensions, ehEnabled, exEnabled, novelPlugins)
+            }.collectLatest { (extensions, ehEnabled, exEnabled, novelPlugins) ->
                 val mutableMap = ConcurrentHashMap<Long, MangaSource>(
                     mapOf(LocalMangaSource.ID to localSource),
                 )
@@ -75,6 +80,13 @@ class AndroidMangaSourceManager(
                     mutableMap[exHentaiSource.id] = exHentaiSource
                     registerStubSource(StubMangaSource.from(exHentaiSource))
                 }
+                novelPlugins
+                    .filter { it.enabled }
+                    .forEach { plugin ->
+                        val novelSource = LnReaderNovelSource(plugin)
+                        mutableMap[novelSource.id] = novelSource
+                        registerStubSource(StubMangaSource.from(novelSource))
+                    }
                 extensions.forEach { extension ->
                     extension.sources.forEach {
                         mutableMap[it.id] = it
@@ -144,4 +156,11 @@ class AndroidMangaSourceManager(
         }
         return StubMangaSource(id = id, lang = "", name = "")
     }
+
+    private data class LoadedSourcesInput(
+        val extensions: List<eu.kanade.tachiyomi.extension.manga.model.MangaExtension.Loaded>,
+        val ehEnabled: Boolean,
+        val exEnabled: Boolean,
+        val novelPlugins: List<InstalledLnReaderPlugin>,
+    )
 }

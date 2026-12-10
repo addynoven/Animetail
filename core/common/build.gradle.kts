@@ -60,7 +60,7 @@ dependencies {
     implementation(libs.natural.comparator)
 
     // JavaScript engine
-    implementation(libs.quickJs)
+    api(libs.quickJs)
 
     // FFmpeg-kit
     implementation(aniyomilibs.ffmpeg.kit)

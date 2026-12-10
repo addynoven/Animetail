@@ -2,6 +2,7 @@ package eu.kanade.domain.source.manga.interactor
 
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.source.novel.LnReaderNovelSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -36,7 +37,8 @@ class GetEnabledMangaSources(
                     it.lang in enabledLanguages ||
                         it.id == LocalMangaSource.ID ||
                         it.id == EHentaiSource.EHENTAI_SOURCE_ID ||
-                        it.id == EHentaiSource.EXHENTAI_SOURCE_ID
+                        it.id == EHentaiSource.EXHENTAI_SOURCE_ID ||
+                        LnReaderNovelSource.isLnReaderId(it.id)
                 }
                 .filterNot { it.id.toString() in disabledSources }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })

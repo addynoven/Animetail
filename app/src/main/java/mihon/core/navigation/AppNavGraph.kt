@@ -8,6 +8,7 @@ import eu.kanade.presentation.entries.RecommendsScreen
 import eu.kanade.presentation.more.LibraryUpdateErrorScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAdvancedScreen
 import eu.kanade.presentation.more.settings.screen.SettingsEhScreen
+import eu.kanade.presentation.more.settings.screen.SettingsNovelsScreen
 import eu.kanade.presentation.more.settings.screen.SettingsPowerUserScreen
 import eu.kanade.presentation.more.settings.screen.SettingsAppearanceScreen
 import eu.kanade.presentation.more.settings.screen.SettingsBrowseScreen
@@ -387,6 +388,9 @@ fun EntryProviderScope<NavKey>.appEntries() {
     }
     entry<SettingsEhScreen> {
         SettingsEhScreen.Content()
+    }
+    entry<SettingsNovelsScreen> {
+        SettingsNovelsScreen.Content()
     }
     entry<SettingsAppearanceScreen> {
         SettingsAppearanceScreen.Content()
