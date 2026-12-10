@@ -10,6 +10,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
+**Never run `./gradlew` directly: this PC is a live production server.** Run every build, test and lint through `scripts/safe-build.sh <tasks>` (serialized, no daemon, memory-capped; see rule 13 in `docs/RULES.md`). The `./gradlew` examples below are the task names to pass to it.
+
 Gradle wrapper, multi-module Android build (AGP 9.x, Kotlin, Compose).
 
 - Debug APK: `./gradlew :app:assembleDebug` (a product flavor may also be needed; check `./gradlew :app:tasks`)

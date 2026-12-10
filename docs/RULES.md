@@ -35,7 +35,7 @@ Package `com.dark.animetailv2`. Architecture and build commands are in `CLAUDE.m
    into `custom` by hand after upstream accepts it: it arrives via the sync.
 5. **Don't force-push `custom` or `master`.** Force-push is fine only on your own
    upstream-PR feature branch after a rebase.
-6. Work is not done until it builds and has been checked on a device (see `todo.md`).
+6. Work is not done until it builds (via `scripts/safe-build.sh`, rule 13) and has been checked on a device (see `todo.md`).
    Batch features, build once.
 7. Commits: conventional commits with scope (`feat(novel): ...`, `fix(browse): ...`).
 8. Don't commit secrets. `keystore.properties` and keystores are gitignored.
@@ -44,6 +44,15 @@ Package `com.dark.animetailv2`. Architecture and build commands are in `CLAUDE.m
     under Settings → Power-user.
 11. When porting from SY/Komikku/J2K, read their source, not their README.
 12. Update `docs/feature-decisions.md` and `todo.md` when shipping a feature.
+13. **This PC is a live production server and must never go down, sleep or thrash.**
+    Never run `./gradlew` directly, and never run more than one build at a time.
+    Use `scripts/safe-build.sh <tasks>` for every build, test or lint run. It takes a
+    machine-wide lock (a second build waits), runs with no daemon, a 3 GB heap cap, low CPU
+    and IO priority, and refuses to start when less than ~4.5 GB RAM is available.
+    Batch work and build once. Do not start parallel workers that each build. If a build is
+    refused or waits, wait; do not bypass the script. Check `syshealth --json` before a big
+    build. History: on 2026-12-10 two workers built at once and spawned up to four 4 GB
+    Gradle daemons (CPU ~95°C, 84% RAM, swap used) and almost took the server down.
 
 ## 4. Weekly sync, in one paragraph
 
