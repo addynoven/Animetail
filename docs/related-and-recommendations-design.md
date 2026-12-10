@@ -1,0 +1,134 @@
+# Related titles, watch order and recommendations: design
+
+Status: design only, nothing built. Date: 2026-12-10. Read `docs/RULES.md` first.
+
+## 1. Goal
+
+Replace the noisy "related" rows with one clean, trustworthy "Related" experience that covers
+anime, manga and novels:
+
+- **Watch / read order:** prequels, sequels, side stories, so someone opening season 3 can see
+  how to watch the franchise.
+- **Recommendations:** real "if you liked this" titles.
+- Keyword search only as a last resort, and quiet.
+
+## 2. What exists today (verified in the code)
+
+There are three separate mechanisms, from three different origins. The owner sees all of them,
+which is why the screens feel crowded.
+
+| # | Mechanism | Where it appears | Origin | Data comes from |
+|---|---|---|---|---|
+| A | **Keyword "related" rows** + "More like these..." | The Related screen / rows (`RelatedMangasScreen`, `RelatedAnimesScreen`, grids) | Komikku (`CatalogueSource.getRelatedMangaListBySearch`) | One source search per title word. Full title, then each word of 2+ letters. One row per keyword. |
+| B | **Source relations and recommendations** | End of the expanded description on the anime entry screen (`RelatedAnimeRows.kt`, `AnimeInfoHeader.kt`) | Upstream Animetail (#2378, #598) | The **extension itself**: `source.getRelatedAnimeList(...)` returns named groups ("Sequel", "Prequel", "Recommendations"...). Cached 7 days (`SyncRelatedAnimeWithSource`), max 10 per group, only if `supportsRelatedAnime`. Toggles: Settings > Browse > Relations / Recommendations. |
+| C | **Recommendations action** | Entry toolbar > Recommendations (`RecommendsScreen.kt`, commit `312ac7b1b`) | SY-style, built by us (T-09) | AniList GraphQL `recommendations(sort: RATING_DESC)`; tap opens global search in the app. |
+
+How B's "watch order" works: the group **name is chosen by the source**.
+`AnimeRelationGroup.isRecommendation` guesses recommendation groups by regex on the name
+("recom", "similar", "you may", "might like"). Everything else is shown as a relation (sequel,
+prequel, side story). So whether a show has a watch order depends entirely on whether its
+extension scrapes it. Manga and novels have no equivalent of B.
+
+## 3. Problems
+
+1. **A is noisy and expensive.** "Dragon Ball Z" returns rows for "dragon" and "ball" that only
+   share a word. Results arrive in random order. One request per word. Same for novels.
+2. **Duplication.** A, B and C answer the same question three ways, in three places.
+3. **Watch order is inconsistent.** Only some anime extensions provide it. Manga and novels
+   never do.
+4. **C is hidden** behind a toolbar button, and it only does recommendations (no order).
+5. B is anime-only and trusts the extension's free-text group names.
+
+## 4. How other forks do it (checked in source)
+
+- **TachiyomiSY** (`exh/recs`): recommendation paging sources for AniList, MyAnimeList,
+  MangaUpdates and Comick. No keyword search. Tapping a result searches the sources.
+- **Komikku:** SY's recommendations plus the keyword-search related rows (A) we inherited.
+- **Mihon:** none. **Aniyomi / Animetail upstream:** extension-provided relations only (B).
+
+## 5. Proposal: one "Related" model with tiers
+
+For every entry (anime, manga, novel), show at the end of the expanded description, and on a
+"Related" screen, in this order:
+
+1. **Order** (sequels, prequels, side stories, adaptations). Source of truth, in priority:
+   1. the extension's own relations (B), when it has them;
+   2. **AniList** `relations` edges (`relationType`: PREQUEL, SEQUEL, SIDE_STORY, PARENT,
+      ADAPTATION, ALTERNATIVE, SPIN_OFF, SUMMARY), walked to produce a **franchise order**
+      (chain of prequel/sequel). AniList covers anime, manga and light novels, so novels get
+      the same feature.
+2. **Recommendations**: AniList first. Optional later: MangaUpdates and Comick (manga), MyAnimeList
+   via Jikan (anime). One section, merged and de-duplicated, ranked by AniList rating, capped
+   (about 12).
+3. **Keyword fallback**: only when 1 and 2 are empty. A single row, built from the full title
+   and at most the two longest keywords, not one row per word.
+
+Both the old rows (A) and the toolbar action (C) fold into this. The toolbar button can stay as
+a shortcut to the full list.
+
+### Matching an entry to AniList
+
+- If the entry already has an AniList tracker link, use that id. Exact and free.
+- Otherwise search AniList by title (`Media(search:, type:)`), take the best match only above a
+  confidence threshold (normalized title equality or high similarity, same format family:
+  ANIME vs MANGA vs NOVEL). Cache the resolved id per entry, including "no match", so we do not
+  retry on every open.
+- Never show a result we are not confident about. An empty section is better than a wrong one.
+
+### Mapping a tapped result back to the user's source
+
+SY approach: tapping opens a **search in the current source** for the title. If nothing is
+found, offer a global search. Keep that behavior; it already exists in `RecommendsScreen`.
+
+## 6. Data and storage
+
+- Anime already has `AnimeRelationRepository` / `AnimeRelationRepositoryImpl` (relations table,
+  7 day TTL). Reuse it for the anime side.
+- Manga and novels need the same table in the manga DB (`data/src/main/sqldelight`), with a
+  migration in the right schema (rule: two schemas, anime and manga).
+- New small cache: `entry_anilist_id` (entry id, anilist id or null, resolved at) so matching is
+  done once. Same migration rule.
+- Network: AniList GraphQL, rate limit about 90 requests/min. Batch where possible, cache
+  results 7 days, fetch lazily when the user expands the description, not on library update.
+
+## 7. UI
+
+- One section header "Order" (or "Watch order" for anime, "Reading order" for manga/novels)
+  showing a compact horizontal row with a position marker ("1. Season 1", "2. Season 2",
+  "You are here", ...), then "Recommendations" as one row.
+- Remove the per-keyword rows from the default view.
+- Settings > Browse keeps the existing toggles (Relations, Recommendations) and gains
+  "Use AniList for related titles" (default on) and "Related by search (fallback)" (default on).
+- Loading and empty states are quiet: no spinner rows for sections that have nothing.
+
+## 8. Phases
+
+1. **AniList client** (shared): relations + recommendations query, id matching, cache table.
+   Unit tests for the franchise-order walk and title matching.
+2. **Anime**: merge B + AniList order into one "Watch order" section; recommendations row.
+3. **Manga and novels**: same model, "Reading order"; add the relations table to the manga DB.
+4. **Fold in A and C**: single keyword row as fallback, toolbar button opens the full list.
+5. Optional: MangaUpdates, Comick, MAL sources.
+
+Each phase is one batched build via `scripts/safe-build.sh` (see rule 13), then a device check
+by the owner. Update `docs/feature-decisions.md` and `todo.md` when shipped.
+
+## 9. Risks
+
+- Wrong matches (similar titles, different seasons named alike). Mitigation: tracker id first,
+  confidence threshold, show nothing when unsure.
+- AniList rate limits and downtime: cache hard, fail silent, fall back to B or A.
+- Novel titles on LNReader sources are often fan-translated or alternate-titled, so matching is
+  weaker. Mitigation: normalize, try alternate titles (AniList `synonyms`).
+- Adult content: AniList `isAdult` entries should follow the app's existing NSFW setting.
+
+## 10. Open questions for the owner
+
+1. Should AniList relations override the extension's own relations when both exist, or merge?
+   (Recommended: extension first, AniList fills gaps.)
+2. Keep the old per-keyword rows reachable somewhere (an "Advanced: search related" action), or
+   remove them fully? (Recommended: keep one fallback row only.)
+3. Anime watch order shows only direct prequel/sequel chain, or also side stories, movies and
+   specials? (Recommended: main chain by default, side stories collapsed under it.)
+4. Add MangaUpdates / Comick / MAL as extra recommendation sources in phase 1, or AniList only
+   first? (Recommended: AniList only first.)
