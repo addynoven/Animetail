@@ -123,6 +123,30 @@ run_build() {
   [ -f "$APK" ] || fail NO_APK "build finished but $APK_REL is missing; check the task (full log: $LOG)"
 }
 
+# resign_and_install: the installed app was signed with the standard Android debug key
+# (built without keystore.properties). Re-sign a temp copy with ~/.android/debug.keystore and
+# update in place (adb install -r, never an uninstall). Returns only if this did not work.
+resign_and_install() {
+  local ks="$HOME/.android/debug.keystore" signer tmp out
+  signer="$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/*/apksigner /storage/android/Sdk/build-tools/*/apksigner "$HOME"/Android/Sdk/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n1)"
+  [ -f "$ks" ] && [ -n "$signer" ] || return 0
+  tmp="$(mktemp -d)"
+  cp "$APK" "$tmp/app.apk"
+  if "$signer" sign --ks "$ks" --ks-pass pass:android --key-pass pass:android "$tmp/app.apk" >>"$LOG" 2>&1; then
+    say "installed app uses the Android debug key; re-signed a temp copy with it and retrying (no uninstall)"
+    out="$(adb -s "$SERIAL" install -r "$tmp/app.apk" 2>&1)"
+    printf '%s\n' "$out" >>"$LOG"
+    rm -rf "$tmp"
+    if grep -q '^Success' <<<"$out"; then
+      printf 'DONE %s %s (re-signed with the Android debug key)\n' "$APK" "$SHA"
+      exit 0
+    fi
+    return 0
+  fi
+  rm -rf "$tmp"
+  return 0
+}
+
 install_apk() {
   [ -f "$APK" ] || fail NO_APK "$APK_REL not found; run without --no-build first"
   check_device
@@ -138,7 +162,8 @@ install_apk() {
     *INSTALL_FAILED_NO_MATCHING_ABIS*)
       fail ABI_MISMATCH "the APK has no arm64-v8a native libs; install $APK_REL, not the armeabi-v7a APK" ;;
     *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
-      fail SIGNATURE_MISMATCH "the installed $PKG is signed with a different key; do NOT uninstall it (that wipes the owner's data). Restore keystore.properties from $KEYSTORE_SRC into this worktree and rebuild" ;;
+      resign_and_install
+      fail SIGNATURE_MISMATCH "the installed $PKG is signed with a different key; do NOT uninstall it (that wipes the owner's data). Automatic re-sign with the Android debug key did not work. If the installed app is signed with your release key instead, restore keystore.properties from $KEYSTORE_SRC into this worktree and rebuild" ;;
     *)
       local detail
       detail="$(printf '%s\n' "$out" | grep -m1 -E 'Failure|failed|error' || true)"
