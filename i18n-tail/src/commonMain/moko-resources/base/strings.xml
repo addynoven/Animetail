@@ -552,6 +552,8 @@
     <string name="simple_library_watch">Watch</string>
     <string name="simple_library_read">Read</string>
     <string name="simple_library_recent">Recent</string>
+    <string name="simple_tab_feed">Feed</string>
+    <string name="simple_tab_other">Anime &amp; novels</string>
     <string name="simple_mode_title">How the app looks</string>
     <string name="simple_mode_simple">Simple</string>
     <string name="simple_mode_full">Full app</string>

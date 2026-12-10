@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -78,6 +81,9 @@ import eu.kanade.tachiyomi.ui.simple.SimpleBarItem
 import eu.kanade.tachiyomi.ui.simple.SimpleBottomBar
 import eu.kanade.tachiyomi.ui.simple.SimpleHomeTab
 import eu.kanade.tachiyomi.ui.simple.SimpleLibraryTab
+import eu.kanade.tachiyomi.ui.simple.neko.NekoBrowseTab
+import eu.kanade.tachiyomi.ui.simple.neko.NekoFeedTab
+import eu.kanade.tachiyomi.ui.simple.neko.NekoLibraryTab
 import eu.kanade.tachiyomi.ui.updates.RecentsTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.flow.collectLatest
@@ -96,6 +102,7 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.tail.TLMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -140,6 +147,42 @@ sealed interface TopLevelRoute : NavKey {
             return TabOptions(
                 title = stringResource(MR.strings.label_library),
                 icon = rememberVectorPainter(Icons.Outlined.CollectionsBookmark),
+            )
+        }
+    }
+
+    /** Simple mode, manga ticked: the Neko-style Feed tab (recent updates and history). */
+    @Serializable
+    data object SimpleFeed : TopLevelRoute {
+        @Composable
+        override fun options(isSelected: Boolean): TabOptions {
+            return TabOptions(
+                title = stringResource(TLMR.strings.simple_tab_feed),
+                icon = rememberVectorPainter(Icons.Outlined.History),
+            )
+        }
+    }
+
+    /** Simple mode, manga ticked: the Neko-style Browse tab (MangaDex home rows and search). */
+    @Serializable
+    data object SimpleBrowse : TopLevelRoute {
+        @Composable
+        override fun options(isSelected: Boolean): TabOptions {
+            return TabOptions(
+                title = stringResource(MR.strings.browse),
+                icon = rememberVectorPainter(Icons.Outlined.Explore),
+            )
+        }
+    }
+
+    /** Simple mode, manga ticked and anime or novels too: the existing Simple library for those types. */
+    @Serializable
+    data object SimpleOther : TopLevelRoute {
+        @Composable
+        override fun options(isSelected: Boolean): TabOptions {
+            return TabOptions(
+                title = stringResource(TLMR.strings.simple_tab_other),
+                icon = rememberVectorPainter(Icons.Outlined.VideoLibrary),
             )
         }
     }
@@ -292,7 +335,13 @@ fun HomeScreen() {
             else -> tab
         }
         val configuredTab = startScreenPref.tab
-        if (startMode == AppMode.SIMPLE) return@remember TopLevelRoute.Home
+        if (startMode == AppMode.SIMPLE) {
+            return@remember if (startVisibility.showReadLibraryTab && appGraph.modePreferences.showManga.get()) {
+                TopLevelRoute.SimpleLibrary
+            } else {
+                TopLevelRoute.Home
+            }
+        }
         val resolved = if (configuredTab == TopLevelRoute.Home && !showHomeTab) {
             usable(TopLevelRoute.AnimeLibrary)
         } else {
@@ -313,8 +362,21 @@ fun HomeScreen() {
     }
 
     val simple = appMode == AppMode.SIMPLE
-    // Simple has no Browse, Updates or History tabs: Home, Library (updates and history inside) and More
-    val barTabs = if (simple) {
+    val showManga by appGraph.modePreferences.showManga.collectAsState()
+    val showOtherTypes by remember { appGraph.modePreferences.visibilityFlow() }
+        .collectAsState(initial = remember { appGraph.modePreferences.visibility() })
+    // Simple with manga ticked: the Neko-style Library, Feed and Browse (MangaDex). Anime and novels, when
+    // ticked too, get one extra tab with the existing Simple library. Without manga: the old Simple shell.
+    val nekoManga = simple && showManga
+    val barTabs = if (nekoManga) {
+        buildList {
+            add(TopLevelRoute.SimpleLibrary)
+            add(TopLevelRoute.SimpleFeed)
+            add(TopLevelRoute.SimpleBrowse)
+            if (showOtherTypes.anime || showOtherTypes.novels) add(TopLevelRoute.SimpleOther)
+        }
+    } else if (simple) {
+        // Simple has no Browse, Updates or History tabs: Home, Library (updates and history inside) and More
         listOf(TopLevelRoute.Home, TopLevelRoute.SimpleLibrary, TopLevelRoute.More)
     } else {
         navStyle.tabs.fastFilter { it.isEnabled() }
@@ -413,6 +475,15 @@ fun HomeScreen() {
                             if (simple) SimpleHomeTab() else HomeTab()
                         }
                         entry<TopLevelRoute.SimpleLibrary> {
+                            if (nekoManga) NekoLibraryTab() else SimpleLibraryTab()
+                        }
+                        entry<TopLevelRoute.SimpleFeed> {
+                            NekoFeedTab()
+                        }
+                        entry<TopLevelRoute.SimpleBrowse> {
+                            NekoBrowseTab()
+                        }
+                        entry<TopLevelRoute.SimpleOther> {
                             SimpleLibraryTab()
                         }
                         entry<TopLevelRoute.AnimeLibrary> {
@@ -476,7 +547,7 @@ fun HomeScreen() {
             is TabEvent.More -> TopLevelRoute.More
         }
         // Simple has no Browse, Updates or History tabs: their events land on Home or the Library
-        tabNavigator.replaceAll(if (simple) route.forSimple() else route)
+        tabNavigator.replaceAll(if (nekoManga) route.forNeko(showOtherTypes.anime) else if (simple) route.forSimple() else route)
 
         if (it is TabEvent.AnimeLibrary && it.animeIdToOpen != null) {
             navigator.push(AnimeRoute(it.animeIdToOpen))
@@ -660,6 +731,13 @@ private fun NavigationIconItem(
 private fun TopLevelRoute.forSimple(): TopLevelRoute = when (this) {
     TopLevelRoute.Home, TopLevelRoute.Browse -> TopLevelRoute.Home
     TopLevelRoute.More -> TopLevelRoute.More
+    else -> TopLevelRoute.SimpleLibrary
+}
+
+private fun TopLevelRoute.forNeko(hasOther: Boolean): TopLevelRoute = when (this) {
+    TopLevelRoute.Updates, TopLevelRoute.History -> TopLevelRoute.SimpleFeed
+    TopLevelRoute.Browse -> TopLevelRoute.SimpleBrowse
+    TopLevelRoute.AnimeLibrary -> if (hasOther) TopLevelRoute.SimpleOther else TopLevelRoute.SimpleLibrary
     else -> TopLevelRoute.SimpleLibrary
 }
 
