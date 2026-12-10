@@ -1,15 +1,9 @@
-name: Weekly Safe Upstream Sync & Release
+name: Weekly Safe Upstream Sync
 
 on:
   schedule:
     - cron: "0 0 * * 0"
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: "Build & publish release APK to GitHub Releases"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: write
@@ -60,51 +54,21 @@ jobs:
           fi
 
       - name: Set up JDK 21
-        if: steps.merge.outputs.status == 'clean' || inputs.publish_release
+        if: steps.merge.outputs.status == 'clean'
         uses: actions/setup-java@v4
         with:
           distribution: zulu
           java-version: 21
 
-      - name: Decode release keystore if configured
-        if: steps.merge.outputs.status == 'clean' || inputs.publish_release
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
-            printf "storeFile=%s/release.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n" \
-              "$PWD" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
-          fi
-
-      - name: Build release APKs
-        if: steps.merge.outputs.status == 'clean' || inputs.publish_release
-        run: ./gradlew :app:assembleRelease --no-daemon
+      - name: Compile check
+        if: steps.merge.outputs.status == 'clean'
+        run: ./gradlew :app:compileDebugKotlin --no-daemon
 
       - name: Auto-update custom on clean build
         if: steps.merge.outputs.status == 'clean'
         run: |
           git push origin sync/upstream-master:custom
           git push origin --delete sync/upstream-master || true
-
-      - name: Publish GitHub Release APKs
-        if: steps.merge.outputs.status == 'clean' || inputs.publish_release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="custom-$(date -u +%Y.%m.%d)-$(git rev-parse --short HEAD)"
-          APKS=$(find app/build/outputs/apk/release -maxdepth 1 -name "*.apk" | sort)
-          if [ -z "$APKS" ]; then
-            echo "No release APKs found"
-            exit 1
-          fi
-          gh release create "$TAG" $APKS \
-            --title "Animetail Custom ($TAG)" \
-            --notes "Automated build from \`custom\` synced with \`Animetailapp/Animetail:master\`." \
-            --latest
 
       - name: Open issue on merge conflict
         if: steps.merge.outputs.status == 'conflict'

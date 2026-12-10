@@ -1,0 +1,96 @@
+name: Release
+
+# Builds and publishes a GitHub release only when the app version is bumped on `custom`
+# (versionName in app/build.gradle.kts). Everything else on `custom` never builds a release.
+on:
+  push:
+    branches: [custom]
+    paths: [app/build.gradle.kts]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'addynoven/Animetail'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read version and decide whether it was bumped
+        id: ver
+        run: |
+          NAME=$(grep -m1 -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "tag=v$NAME-custom" >> "$GITHUB_OUTPUT"
+          OLD=""
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            OLD=$(git show "${{ github.event.before }}:app/build.gradle.kts" 2>/dev/null | grep -m1 -oP 'versionName = "\K[^"]+' || true)
+          fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$OLD" != "$NAME" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "versionName unchanged ($NAME): nothing to release."
+          fi
+
+      - name: Stop if this tag is already released
+        id: exists
+        if: steps.ver.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${{ steps.ver.outputs.tag }}" >/dev/null 2>&1; then
+            echo "Release ${{ steps.ver.outputs.tag }} already exists. Bump versionName to publish a new one."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.ver.outputs.build == 'true' && steps.exists.outputs.skip != 'true'
+        with:
+          distribution: zulu
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.ver.outputs.build == 'true' && steps.exists.outputs.skip != 'true'
+
+      - name: Decode release keystore
+        if: steps.ver.outputs.build == 'true' && steps.exists.outputs.skip != 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 secret is missing. An unsigned APK cannot be installed or updated. See README 'Releasing'."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf "storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n" \
+            "$RUNNER_TEMP/release.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+
+      - name: Build release APKs
+        if: steps.ver.outputs.build == 'true' && steps.exists.outputs.skip != 'true'
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Publish GitHub release
+        if: steps.ver.outputs.build == 'true' && steps.exists.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APKS=$(find app/build/outputs/apk -name "*.apk" -path "*release*" | sort)
+          [ -n "$APKS" ] || { echo "No release APKs found"; exit 1; }
+          gh release create "${{ steps.ver.outputs.tag }}" $APKS \
+            --target "${{ github.sha }}" \
+            --title "Neon Manga ${{ steps.ver.outputs.name }}" \
+            --generate-notes \
+            --latest

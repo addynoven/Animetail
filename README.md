@@ -13,13 +13,24 @@
 ### Custom Animetail fork with TachiyomiSY / Komikku features.
 Discover, read, and watch manga, anime, and series on Android — combining Animetail with SY, Komikku, and J2K power-user tools.
 
-[Releases](https://github.com/addynoven/Animetail/releases) · [Sync & Release Actions](https://github.com/addynoven/Animetail/actions/workflows/sync-upstream.yml) · [Apache-2.0 License](/LICENSE)
+[Releases](https://github.com/addynoven/Animetail/releases) · [Release builds](https://github.com/addynoven/Animetail/actions/workflows/release.yml) · [Upstream sync](https://github.com/addynoven/Animetail/actions/workflows/sync-upstream.yml) · [Apache-2.0 License](/LICENSE)
 
 ## Download
 
-**[Download Latest APK (`v0.21.2.0-custom`)](https://github.com/addynoven/Animetail/releases/latest)** · [Upstream Releases](https://github.com/Animetailapp/Animetail/releases)
+**[Download Latest APK (`v0.22.0.0-custom`)](https://github.com/addynoven/Animetail/releases/latest)** · [Upstream Releases](https://github.com/Animetailapp/Animetail/releases)
 
 *Requires Android 8.0 or higher.*
+
+**Which file?** Open the [latest release](https://github.com/addynoven/Animetail/releases/latest) and download an APK from *Assets*: `app-arm64-v8a-release.apk` for almost every modern phone, `app-universal-release.apk` if unsure, `armeabi-v7a` for old 32-bit phones, `x86`/`x86_64` for emulators and Chromebooks. Android will ask you to allow installs from your browser the first time.
+
+## Releasing (maintainers)
+
+Two workflows, nothing else builds a release:
+
+1. **Weekly Safe Upstream Sync** (`sync-upstream.yml`): merges upstream into `custom`, compile-checks it, and fast-forwards `custom` if clean. No release.
+2. **Release** (`release.yml`): runs on push to `custom`, and publishes a GitHub release only when `versionName` in `app/build.gradle.kts` changed. To ship: bump `versionName` (and `versionCode`), push to `custom`. The release is tagged `v<versionName>-custom` and carries all APKs. An existing tag is never rebuilt.
+
+Signing needs four repository secrets (Settings, Secrets and variables, Actions): `KEYSTORE_BASE64` (`base64 -w0 your.jks`), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Use the same key as earlier releases so updates install over each other.
 
 ## Features
 
