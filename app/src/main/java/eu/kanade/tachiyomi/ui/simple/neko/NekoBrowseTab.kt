@@ -7,6 +7,7 @@
 package eu.kanade.tachiyomi.ui.simple.neko
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,15 +93,16 @@ fun NekoBrowseTab() {
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.statusBars),
     ) {
+        val sources by viewModel.sourcesStatus.collectAsStateWithLifecycle()
         when (state.page) {
             NekoBrowsePage.HOME -> when {
                 state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.error -> Column(
-                    Modifier.align(Alignment.Center),
+                    Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(stringResource(TLMR.strings.neko_browse_error))
-                    Button(onClick = viewModel::loadHome, modifier = Modifier.padding(top = 12.dp)) {
+                    Button(onClick = viewModel::retrySources, modifier = Modifier.padding(top = 12.dp)) {
                         Text(stringResource(TLMR.strings.neko_retry))
                     }
                 }
@@ -117,10 +119,36 @@ fun NekoBrowseTab() {
                 query = state.query,
                 results = state.results,
                 loading = state.resultsLoading,
+                error = state.searchError,
                 onSearch = viewModel::search,
                 onLoadMore = viewModel::loadMore,
                 onOpen = open,
             )
+        }
+
+        // Friendly state while the default sources install, or why they could not
+        val banner = when {
+            state.waitingForSource || sources.working -> stringResource(TLMR.strings.neko_setting_up)
+            sources.error != null -> sources.error
+            else -> null
+        }
+        if (banner != null) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(banner, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                if (!sources.working && !state.waitingForSource) {
+                    androidx.compose.material3.TextButton(onClick = viewModel::retrySources) {
+                        Text(stringResource(TLMR.strings.neko_retry))
+                    }
+                }
+            }
         }
 
         NekoPill(
@@ -224,6 +252,7 @@ private fun NekoBrowseSearch(
     query: String,
     results: List<DexTitle>,
     loading: Boolean,
+    error: Boolean,
     onSearch: (String) -> Unit,
     onLoadMore: () -> Unit,
     onOpen: (DexTitle) -> Unit,
@@ -240,7 +269,11 @@ private fun NekoBrowseSearch(
             actions = {},
         )
         if (results.isEmpty() && !loading) {
-            EmptyScreen(message = stringResource(TLMR.strings.neko_browse_no_results))
+            EmptyScreen(
+                message = stringResource(
+                    if (error) TLMR.strings.neko_browse_error else TLMR.strings.neko_browse_no_results,
+                ),
+            )
         } else {
             val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             LaunchedEffect(gridState, results.size) {

@@ -570,6 +570,7 @@
     <string name="neko_menu_more">More</string>
     <string name="neko_no_mangadex">MangaDex is not set up yet. Try again in a moment.</string>
     <string name="neko_browse_error">Could not load MangaDex.</string>
+    <string name="neko_setting_up">Setting up sources…</string>
     <string name="neko_retry">Retry</string>
     <string name="neko_random">Random</string>
     <string name="neko_browse_search">Search MangaDex</string>

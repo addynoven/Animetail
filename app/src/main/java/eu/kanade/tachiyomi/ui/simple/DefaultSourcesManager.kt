@@ -56,6 +56,10 @@ class DefaultSourcesManager(
         val working: Boolean = false,
         /** Content keys where every source is dead or could not be installed. */
         val exhausted: Set<String> = emptySet(),
+        /** Names being installed right now. */
+        val installing: List<String> = emptyList(),
+        /** A plain sentence when the last attempt could not finish (stores unreachable, install failed). */
+        val error: String? = null,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -136,7 +140,7 @@ class DefaultSourcesManager(
      * Brings the installed set in line with the config for the ticked content types. Only does work in Simple mode.
      * Cheap when everything is already there: nothing is downloaded unless something is missing.
      */
-    suspend fun ensure(forceRefresh: Boolean = false) = mutex.withLock {
+    suspend fun ensure(forceRefresh: Boolean = false): Unit = mutex.withLock {
         if (modePreferences.appMode.get() != AppMode.SIMPLE) return@withLock
         val visibility = modePreferences.visibility()
         val keys = buildList {
@@ -168,17 +172,61 @@ class DefaultSourcesManager(
                 _status.update { it.copy(working = false) }
                 return@withLock
             }
-            _status.update { it.copy(working = true) }
+            _status.update { it.copy(working = true, installing = missing.map { m -> m.name }, error = null) }
+            logcat(LogPriority.INFO) { "default sources: installing ${missing.map { it.id }}" }
             if (!refreshedStores) {
                 refreshedStores = true
                 refreshStores(missing)
             }
+            var unreachable = false
             missing.forEach { entry ->
-                if (installEntry(entry)) health.success(entry.id) else health.failure(entry.id)
+                if (entry.kind != ManagedEntry.KIND_NOVEL && !isListed(entry)) {
+                    // The stores did not list it (offline or not loaded yet): not the source's fault, so it is not
+                    // marked dead; try again shortly
+                    unreachable = true
+                    logcat(LogPriority.WARN) { "default source ${entry.id} is not in any store listing" }
+                } else if (installEntry(entry)) {
+                    health.success(entry.id)
+                } else {
+                    health.failure(entry.id)
+                }
             }
             saveHealth()
+            if (unreachable) {
+                _status.update {
+                    it.copy(working = false, installing = emptyList(), error = "Couldn't reach the extension stores. Check your connection and retry.")
+                }
+                if (retries++ < MAX_STORE_RETRIES) {
+                    scope.launch {
+                        kotlinx.coroutines.delay(20_000L * retries)
+                        ensure()
+                    }
+                }
+                return@withLock
+            }
         }
-        _status.update { it.copy(working = false) }
+        retries = 0
+        _status.update { it.copy(working = false, installing = emptyList()) }
+    }
+
+    private var retries = 0
+
+    private fun isListed(entry: ManagedEntry): Boolean = when (entry.kind) {
+        ManagedEntry.KIND_MANGA -> mangaExtensions.availableExtensionsFlow.value.any { it.pkgName == entry.pkg }
+        ManagedEntry.KIND_ANIME -> animeExtensions.availableExtensionsFlow.value.any { it.pkgName == entry.pkg }
+        else -> true
+    }
+
+    /**
+     * Triggers the default install and waits until [pkg] is installed (or [timeoutMs] passes). Used when the user
+     * taps something that needs a source that is still being set up.
+     */
+    suspend fun awaitInstalled(pkg: String, timeoutMs: Long = 180_000L): Boolean {
+        ensureAsync()
+        return withTimeoutOrNull(timeoutMs) {
+            while (pkg !in installedPackages()) kotlinx.coroutines.delay(1_000L)
+            true
+        } == true
     }
 
     /** Background job: refresh config and stores, update managed extensions and plugins, then top up. */
@@ -241,8 +289,10 @@ class DefaultSourcesManager(
                     item != null && novels.installPlugin(item, url).isSuccess
                 }
             }
-        }.onFailure { logcat(LogPriority.WARN, it) { "default source ${entry.id} failed to install" } }
-            .getOrDefault(false)
+        }.onFailure {
+            logcat(LogPriority.WARN, it) { "default source ${entry.id} failed to install" }
+            _status.update { st -> st.copy(error = "Couldn't install ${entry.name.ifBlank { entry.id }}. Retry in a moment.") }
+        }.getOrDefault(false)
         if (ok) {
             justInstalled += entry.pkg
             managedPref.set((managedPref.get().split(',').filter { it.isNotBlank() } + entry.pkg).distinct().joinToString(","))
@@ -262,6 +312,7 @@ class DefaultSourcesManager(
         const val REMOTE_URL =
             "https://raw.githubusercontent.com/addynoven/Animetail/custom/config/default-sources.json"
         private const val MAX_ROUNDS = 6
+        private const val MAX_STORE_RETRIES = 3
         private const val INSTALL_TIMEOUT_MS = 180_000L
         private val ALL_KEYS = listOf(
             DefaultSourcesConfig.KEY_MANGA,

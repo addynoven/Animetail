@@ -15,6 +15,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
+import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -43,15 +44,40 @@ data class DexDetails(
 
 data class DexPage(val titles: List<DexTitle>, val hasNext: Boolean)
 
+/** MangaDex returned a challenge or other non-JSON page instead of data. */
+class DexBlockedException : java.io.IOException("MangaDex returned a challenge page instead of data")
+
 class MangaDexApi(
     private val network: NetworkHelper,
     private val json: Json,
 ) {
     private val ratings = listOf("safe", "suggestive")
 
+    // MangaDex answers browser-like User-Agents (the app's default) with an anti-bot challenge page, so the
+    // requests carry a plain app User-Agent, like the MangaDex extension does.
+    private val client get() = network.client
+    private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
+
     private suspend inline fun <reified T> get(url: String): T = withContext(Dispatchers.IO) {
-        val response = network.client.newCall(GET(url)).awaitSuccess()
-        response.use { json.decodeFromString<T>(it.body.string()) }
+        var last: Exception? = null
+        repeat(3) { attempt ->
+            try {
+                val request = GET(url, Headers.headersOf("User-Agent", USER_AGENT))
+                val body = client.newCall(request).awaitSuccess().use { response ->
+                    val type = response.header("Content-Type").orEmpty()
+                    val text = response.body.string()
+                    if (!type.contains("json") || text.trimStart().startsWith("<")) throw DexBlockedException()
+                    text
+                }
+                return@withContext lenient.decodeFromString<T>(body)
+            } catch (e: DexBlockedException) {
+                last = e
+            } catch (e: java.io.IOException) {
+                last = e
+            }
+            kotlinx.coroutines.delay(500L * (attempt + 1))
+        }
+        throw last!!
     }
 
     private fun url(path: String, params: List<Pair<String, String>>): String {
@@ -215,6 +241,7 @@ class MangaDexApi(
         /** The MangaDex id in an entry url such as /manga/<uuid>, or null for any other source. */
         fun uuidOf(url: String): String? = UUID.find(url)?.value
 
+        private const val USER_AGENT = "Animetail/1.0 (Android)"
         const val BASE = "https://api.mangadex.org"
         const val CDN = "https://uploads.mangadex.org"
         private const val SEASONAL_URL = "https://antsylich.github.io/mangadex-seasonal/seasonal-list.min.json"

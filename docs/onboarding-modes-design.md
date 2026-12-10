@@ -87,6 +87,8 @@ Deviations (honest):
 7. Browse needs the MangaDex extension: until the default-sources job has installed it, tapping a cover shows a short message. Home rows and search work without it.
 8. No scheduled work was added, so nothing new runs in the `:error_handler` process.
 
+Wiring fixes (2026-12-11): MangaDex answers browser-like User-Agents (the app's default) with an anti-bot `/edge/challenge` redirect (reproduced with curl: browser UA gives a 302 to the challenge, a plain app UA gives JSON), so `MangaDexApi` now sends `Animetail/1.0 (Android)`, treats any non-JSON answer as a clear `DexBlockedException` and retries up to 3 times. Default install: the wizard finish now also calls `DefaultSourcesManager.ensureAsync()`; a store that does not list a default (offline, not loaded) is no longer counted as a dead source and is retried (20 s, 40 s, 60 s) with a plain error in `Status.error`; Browse shows "Setting up sources" and a Retry banner, and tapping a title waits for the MangaDex install instead of showing a toast.
+
 Not verified: nothing was run on a device or emulator, only `:app:compileDebugKotlin`.
 
 ## 1. Findings that contradict or complicate the owner's assumptions

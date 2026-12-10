@@ -10,6 +10,7 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.ui.simple.DefaultSourcesManager
 import eu.kanade.tachiyomi.ui.simple.neko.dex.DexRow
 import eu.kanade.tachiyomi.ui.simple.neko.dex.DexTitle
 import eu.kanade.tachiyomi.ui.simple.neko.dex.MangaDexApi
@@ -33,7 +34,15 @@ class NekoBrowseViewModel(
     json: Json,
     private val sources: MangaSourceManager,
     private val networkToLocalManga: NetworkToLocalManga,
+    private val defaultSources: DefaultSourcesManager,
 ) : ViewModel() {
+
+    val sourcesStatus: StateFlow<DefaultSourcesManager.Status> = defaultSources.status
+
+    fun retrySources() {
+        defaultSources.retry()
+        loadHome()
+    }
 
     data class State(
         val page: NekoBrowsePage = NekoBrowsePage.HOME,
@@ -45,6 +54,9 @@ class NekoBrowseViewModel(
         val resultsLoading: Boolean = false,
         val hasNext: Boolean = false,
         val searchPage: Int = 1,
+        val searchError: Boolean = false,
+        /** True while a tapped title waits for the MangaDex source to finish installing. */
+        val waitingForSource: Boolean = false,
     )
 
     private val api = MangaDexApi(network, json)
@@ -53,6 +65,8 @@ class NekoBrowseViewModel(
 
     init {
         loadHome()
+        // Make sure the default sources are on their way (cheap when they are already installed)
+        defaultSources.ensureAsync()
     }
 
     fun loadHome() {
@@ -90,6 +104,7 @@ class NekoBrowseViewModel(
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             _state.update { it.copy(resultsLoading = true) }
+            _state.update { it.copy(searchError = false) }
             val result = runCatching { api.search(_state.value.query, page) }
             result.onSuccess { r ->
                 _state.update {
@@ -102,7 +117,7 @@ class NekoBrowseViewModel(
                 }
             }.onFailure {
                 if (it is CancellationException) throw it
-                _state.update { s -> s.copy(resultsLoading = false) }
+                _state.update { s -> s.copy(resultsLoading = false, searchError = true) }
             }
         }
     }
@@ -114,15 +129,27 @@ class NekoBrowseViewModel(
      * so reading and downloading use the normal pipeline. Null when no MangaDex source is installed.
      */
     suspend fun localMangaId(title: DexTitle): Long? {
-        val source = sources.getCatalogueSources()
-            .filter { it.name.equals("MangaDex", ignoreCase = true) }
-            .let { found -> found.firstOrNull { it.lang == "en" } ?: found.firstOrNull() }
-            ?: return null
+        var source = findSource()
+        if (source == null) {
+            // The default install may still be running: wait for it instead of failing
+            _state.update { it.copy(waitingForSource = true) }
+            defaultSources.awaitInstalled(MANGADEX_PKG)
+            _state.update { it.copy(waitingForSource = false) }
+            source = findSource() ?: return null
+        }
         val sManga = SManga.create().apply {
             url = "/manga/${title.uuid}"
             this.title = title.title
             thumbnail_url = title.coverUrl.ifBlank { null }
         }
         return networkToLocalManga.await(sManga.toDomainManga(source.id)).id
+    }
+
+    private suspend fun findSource() = sources.getCatalogueSources()
+        .filter { it.name.equals("MangaDex", ignoreCase = true) }
+        .let { found -> found.firstOrNull { it.lang == "en" } ?: found.firstOrNull() }
+
+    private companion object {
+        const val MANGADEX_PKG = "eu.kanade.tachiyomi.extension.all.mangadex"
     }
 }

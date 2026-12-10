@@ -48,7 +48,7 @@ class LnReaderNovelSource(
     }
 
     override suspend fun getMangaDetails(manga: SManga): SManga = withIOContext {
-        val details = runner.parseNovel(plugin.script, manga.url)
+        val details = runner.parseNovel(plugin.script, normalizePath(manga.url))
         SManga.create().apply {
             title = details.name.ifBlank { manga.title }
             thumbnail_url = details.cover?.let(::resolveUrl) ?: manga.thumbnail_url
@@ -68,18 +68,18 @@ class LnReaderNovelSource(
     }
 
     override suspend fun getChapterList(manga: SManga): List<SChapter> = withIOContext {
-        val details = runner.parseNovel(plugin.script, manga.url)
+        val details = runner.parseNovel(plugin.script, normalizePath(manga.url))
         details.chapters.reversed().mapIndexed { idx, ch ->
             SChapter.create().apply {
                 name = ch.name.ifBlank { "Chapter ${details.chapters.size - idx}" }
-                url = ch.path
+                url = normalizePath(ch.path)
                 chapter_number = ch.chapterNumber ?: (details.chapters.size - idx).toFloat()
             }
         }
     }
 
     override suspend fun getChapterText(chapter: SChapter): String = withIOContext {
-        runner.parseChapter(plugin.script, chapter.url)
+        runner.parseChapter(plugin.script, normalizePath(chapter.url))
     }
 
     override fun chapterPageParse(response: Response): SChapter =
@@ -98,9 +98,13 @@ class LnReaderNovelSource(
 
     private fun toSManga(item: LnNovelItem): SManga = SManga.create().apply {
         title = item.name
-        url = item.path
+        url = normalizePath(item.path)
         thumbnail_url = item.cover?.let(::resolveUrl)
     }
+
+    /** Plugins concatenate site + path, so a relative path needs its leading slash (novgo returns none). */
+    private fun normalizePath(path: String): String =
+        if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("/")) path else "/$path"
 
     private fun resolveUrl(raw: String): String {
         if (raw.startsWith("http://") || raw.startsWith("https://")) return raw

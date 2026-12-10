@@ -47,6 +47,8 @@ fun OnboardingScreen() {
             // in Advanced, so in Simple its stored choice is passed through untouched
             modePreferences.setVisibility(visibility)
             modePreferences.setMode(mode)
+            // Install the managed default sources right away (Simple only; no-op in Advanced)
+            context.appGraph.defaultSourcesManager.ensureAsync()
             finishOnboarding()
         },
         onRestoreBackup = {
