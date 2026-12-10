@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+"Neon Manga": a personal fork (`addynoven/Animetail`) of Animetail (`Animetailapp/Animetail`), which is itself an Aniyomi/Mihon derivative. It reads manga, watches anime, and (on branch `feat/novel-support`) reads novels. It also carries TachiyomiSY, Komikku and J2K features. Package `com.dark.animetailv2` (debug adds `.dev`; the `nightly` build type adds `.debug`).
+
+## Commands
+
+Gradle wrapper, multi-module Android build (AGP 9.x, Kotlin, Compose).
+
+- Debug APK: `./gradlew :app:assembleDebug` (a product flavor may also be needed; check `./gradlew :app:tasks`)
+- Release APK (what CI runs): `./gradlew :app:assembleRelease`. It signs with `keystore.properties` if present.
+- Unit tests: `./gradlew :app:testDebugUnitTest`. A single test: `./gradlew :app:testDebugUnitTest --tests "eu.kanade.*.SomeTest"`. Other modules: `./gradlew :domain:test`, and so on.
+- Format/lint: `./gradlew spotlessCheck` / `spotlessApply`. The root task also delegates to the `gradle/build-logic` included build.
+- `todo.md` says features are batched. Implement several, build once, install once, and test on a real device. Nothing counts as done until it is verified on a device.
+
+## Architecture
+
+Mihon-style layering across modules (see `settings.gradle.kts`):
+
+- `app`: Android app. Almost all UI and wiring lives here, mainly under `eu.kanade.tachiyomi` (`ui/`, `data/`, `source/`, `extension/`) and `eu.kanade.presentation` (Compose screens). Also `eu.kanade.domain` (app-level interactors) and `mihon/` (Mihon-origin features: `feature`, `core`, `data`, `domain`, `graphql`). Most of the app is a Voyager-style `Tab`/`Screen` + ScreenModel.
+- `domain`: business logic, models and interactors. `data`: SQLDelight repositories. There are **two separate DB schemas**: `data/src/main/sqldelight` (manga) and `data/src/main/sqldelightanime` (anime), each with its own `migrations/`. Any schema change needs a migration in the right one.
+- `source-api`, `source-local`: extension source interfaces and local-source implementations.
+- `core/*` (`common`, `archive`, `metro`, `navigation`), `core-metadata`, `presentation-core`, `presentation-widget`, `telemetry`, `macrobenchmark`. DI uses Metro (`core:metro`).
+- `i18n`, `i18n-aniyomi`, `i18n-tail`: string resources. Fork additions go in `i18n-tail`, the "TAIL" section in `settings.gradle.kts`.
+- Version catalogs: `libs`, plus `aniyomilibs` (`gradle/aniyomi.versions.toml`) and `mihonx` (`gradle/mihon.versions.toml`). Build conventions are in `gradle/build-logic`.
+
+Everything exists twice, **manga and anime** (e.g. `ui/browse/manga` vs `ui/browse/anime`, `MangaLibraryTab`, `Anime…`). A feature usually has to be implemented or checked on both sides.
+
+### Novel support (in progress, `feat/novel-support`)
+
+Novels are not an extension-APK source. They use LNReader JS plugins.
+
+- `eu/kanade/tachiyomi/source/novel/`: `NovelSource`, `LnReaderNovelSource`, `LnReaderPluginStore`. Plugins run in an embedded QuickJS runner (`LnReaderQuickJsRunner`) or a WebView runner (`LnReaderWebViewRunner`). Plugin HTML parsing goes through htmlparser2, and `onend()` has to be called for script-based chapters.
+- `ui/browse/novel/NovelPluginsTab.kt` and `ui/reader/NovelReaderActivity.kt` (with a TTS service and an LNReader-style 3-tab settings sheet).
+- Browse is split into Watch / Manga / Novel. Main navigation tabs are Watch/Read, with On Demand/Live and Manga/Novels sub-tabs.
+
+## Fork conventions
+
+- Product philosophy (`todo.md`): the default experience stays lean (Mihon/SY-like). Komikku/J2K power-user features go behind opt-in toggles under **Settings → Power-user**, off by default.
+- `docs/feature-decisions.md` is the authoritative record of shipped features (T-xx IDs, source fork, commit, default). `docs/forks-feature-study.md` is the older gap scan and is partly superseded. Update `feature-decisions.md` and `todo.md` when shipping fork features.
+- When porting from SY/Komikku/J2K, check the upstream fork's source rather than its README. The studies found wrong claims that way.
+- Upstream sync is a weekly GitHub Action (`.github/workflows/sync-upstream.yml`). It fast-forwards `master` from `Animetailapp/Animetail`, so keep `master` mergeable. Fork work goes on feature branches.
+- Commit messages use conventional commits with a scope, e.g. `feat(novel): ...`, `fix(browse): ...`.
