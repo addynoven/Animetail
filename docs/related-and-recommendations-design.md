@@ -132,3 +132,21 @@ by the owner. Update `docs/feature-decisions.md` and `todo.md` when shipped.
    specials? (Recommended: main chain by default, side stories collapsed under it.)
 4. Add MangaUpdates / Comick / MAL as extra recommendation sources in phase 1, or AniList only
    first? (Recommended: AniList only first.)
+
+## 11. Owner decisions (2026-12-10)
+
+1. **Merge order:** extension relations first, AniList fills the gaps.
+2. **Fallback is a provider chain, not one keyword row.** Providers are pluggable and tried in
+   order until a section is filled: extension -> AniList -> other services (MyAnimeList via
+   Jikan, Kitsu, MangaUpdates, Comick, Anime News Network, others the owner knows of) ->
+   keyword search only as the last safety net. Phase 1 ships the provider interface and
+   AniList only; the rest plug in later without UI changes. Verify each service's API terms,
+   rate limits and stability before building it (Anime-Planet has no official API: scraping
+   would be fragile, avoid unless nothing else works).
+3. **Order list shows the main chain; side stories are collapsed but never hidden.** The
+   collapsed row always shows a visible chip such as "+3 side stories / spin-offs", so the
+   owner never misses a spin-off (the "12 episode spin-off I found out about years later" case).
+4. **New-spin-off awareness (phase 5):** when a refresh finds a related entry that was not
+   there before, mark the entry (badge on the entry and in the library, plus a quiet
+   notification if enabled) so a new sequel or spin-off is noticed when it appears.
+5. **AniList first, others kept as fallbacks** (see 2).
