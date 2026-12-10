@@ -47,6 +47,7 @@ Status legend: 📋 Planned · 🚧 In progress · ✅ Verified on device · ❌
 | P-02 | Audio Extension API + `NeonPlayer` background service integration | Extensions · Audio | `feat/audio-extensions` | Off (opt-in) | 📋 Planned |
 | P-03 | Cherry-pick best `NeonPlayer` UX/gesture upgrades into `mpv` player | Player · UX | `feat/neonplayer-ux` | Opt-in / Core | 📋 Planned |
 | P-04 | Modular mode toggles in Settings (Manga / Anime / Live TV / Audio) | Core · Settings | `feat/mode-toggles` | Manga + Anime on; Live TV + Audio off | 📋 Planned |
+| UI-01 | Browse/Settings/Live/Library cleanup (Sources \| Extensions \| Migrate + media switch, Live playlists in Settings, library-like Live tab) | UI | `custom` | On | 🚧 Implemented, device check in progress, see `docs/ui-cleanup-plan.md` |
 | P-05 | Extension SDK template & docs for third-party devs (Manga/Anime/IPTV/Audio) | Docs · SDK | `docs/extension-sdk` | — | 📋 Planned |
 
 ---

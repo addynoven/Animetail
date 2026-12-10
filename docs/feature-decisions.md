@@ -78,3 +78,11 @@ Nothing reliable in 1.14.2. Do not chase it.
 Yes. Content warnings come from extension metadata (`ContentWarning.NSFW`). If an extension does
 not set it, no client-side filter can know. Any library-level NSFW filter would silently miss
 entries — the same reason G2 is rejected.
+
+## UI-01 — Browse / Settings / Live / Library cleanup (2026-12-10)
+
+Browse is `[Feed] | Sources | Extensions | Migrate` with a Watch / Read / Novels chip row (shared by
+Sources and Extensions). Stores and Live playlists are managed in Settings → Browse (new
+"Live TV playlists" row reuses `LiveSourcesScreen`). Live tab: `All | Favorites | Recent` views, "more"
+menu instead of the gear. Library sub-tab labels moved to `i18n-tail`. Plan and before/after map:
+`docs/ui-cleanup-plan.md`. No feature removed.
