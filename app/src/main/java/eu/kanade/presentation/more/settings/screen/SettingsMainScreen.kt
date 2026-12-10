@@ -262,6 +262,12 @@ data object SettingsMainScreen : NavKey {
             screen = SettingsEhScreen,
         ),
         Item(
+            titleRes = TLMR.strings.pref_category_novels,
+            subtitleRes = TLMR.strings.pref_novels_summary,
+            icon = MaterialSymbols.AutoMirroredRounded.ChromeReaderMode,
+            screen = SettingsNovelsScreen,
+        ),
+        Item(
             titleRes = MR.strings.pref_category_advanced,
             subtitleRes = MR.strings.pref_advanced_summary,
             icon = MaterialSymbols.Rounded.Code,

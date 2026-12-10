@@ -24,6 +24,7 @@ import eu.kanade.tachiyomi.ui.browse.manga.extension.MangaExtensionsViewModel
 import eu.kanade.tachiyomi.ui.browse.manga.extension.mangaExtensionsTab
 import eu.kanade.tachiyomi.ui.browse.manga.migration.sources.migrateMangaSourceTab
 import eu.kanade.tachiyomi.ui.browse.manga.source.mangaSourcesTab
+import eu.kanade.tachiyomi.ui.browse.novel.novelPluginsTab
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import kotlinx.coroutines.launch
@@ -63,9 +64,11 @@ fun BrowseTab() {
         hideFeedTab ->
             listOf(
                 animeSourcesTab(),
-                mangaSourcesTab(),
+                mangaSourcesTab(novelsOnly = false),
+                mangaSourcesTab(novelsOnly = true),
                 animeExtensionsTabContent,
                 mangaExtensionsTabContent,
+                novelPluginsTab(),
                 migrateAnimeSourceTab(),
                 migrateMangaSourceTab(),
             )
@@ -78,9 +81,11 @@ fun BrowseTab() {
                     // KMK <--
                 ),
                 animeSourcesTab(),
-                mangaSourcesTab(),
+                mangaSourcesTab(novelsOnly = false),
+                mangaSourcesTab(novelsOnly = true),
                 animeExtensionsTabContent,
                 mangaExtensionsTabContent,
+                novelPluginsTab(),
                 migrateAnimeSourceTab(),
                 migrateMangaSourceTab(),
             )
@@ -88,7 +93,8 @@ fun BrowseTab() {
         else ->
             listOf(
                 animeSourcesTab(),
-                mangaSourcesTab(),
+                mangaSourcesTab(novelsOnly = false),
+                mangaSourcesTab(novelsOnly = true),
                 feedTab(
                     // KMK -->
                     feedScreenModel,
@@ -96,6 +102,7 @@ fun BrowseTab() {
                 ),
                 animeExtensionsTabContent,
                 mangaExtensionsTabContent,
+                novelPluginsTab(),
                 migrateAnimeSourceTab(),
                 migrateMangaSourceTab(),
             )

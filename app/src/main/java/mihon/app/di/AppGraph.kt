@@ -194,6 +194,7 @@ import tachiyomi.domain.history.anime.interactor.UpsertAnimeHistory
 import tachiyomi.domain.history.manga.interactor.GetMangaHistory
 import tachiyomi.domain.history.manga.interactor.GetNextChapters
 import tachiyomi.domain.history.manga.interactor.RemoveMangaHistory
+import tachiyomi.domain.history.manga.interactor.UpsertMangaHistory
 import tachiyomi.domain.items.chapter.interactor.GetBookmarkedChaptersByMangaId
 import tachiyomi.domain.items.chapter.interactor.GetChapter
 import tachiyomi.domain.items.chapter.interactor.GetChapterByUrlAndMangaId
@@ -276,6 +277,7 @@ interface AppGraph : ViewModelGraph {
     val basePreferences: BasePreferences
     val uiPreferences: UiPreferences
     val exhPreferences: exh.source.ExhPreferences
+    val lnReaderPluginStore: eu.kanade.tachiyomi.source.novel.LnReaderPluginStore
     val readerPreferences: ReaderPreferences
     val playerPreferences: PlayerPreferences
     val gesturePreferences: GesturePreferences
@@ -374,6 +376,7 @@ interface AppGraph : ViewModelGraph {
 
     val getAnimeHistory: GetAnimeHistory
     val getMangaHistory: GetMangaHistory
+    val upsertMangaHistory: UpsertMangaHistory
     val getLibraryAnime: GetLibraryAnime
     val getLibraryManga: GetLibraryManga
     val networkToLocalAnime: NetworkToLocalAnime

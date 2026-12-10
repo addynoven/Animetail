@@ -46,6 +46,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -320,6 +326,11 @@
 
         <activity android:label="ExHentai Login"
             android:name="exh.ui.login.EhLoginActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.reader.NovelReaderActivity"
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="false" />
 

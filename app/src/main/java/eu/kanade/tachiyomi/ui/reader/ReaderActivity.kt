@@ -230,6 +230,20 @@ class ReaderActivity : BaseActivity() {
 
         super.onCreate(savedInstanceState)
 
+        val mangaId = intent.getLongExtra("manga", -1L)
+        val chapterId = intent.getLongExtra("chapter", -1L)
+        if (mangaId != -1L) {
+            val source = kotlinx.coroutines.runBlocking {
+                val manga = graph.getManga.await(mangaId)
+                manga?.source?.let { graph.mangaSourceManager.get(it) }
+            }
+            if (source is eu.kanade.tachiyomi.source.novel.NovelSource) {
+                startActivity(NovelReaderActivity.newIntent(this, mangaId, chapterId))
+                finish()
+                return
+            }
+        }
+
         setComposeContent {
             val state by viewModel.state.collectAsState()
             val general by settingsViewModel.general.collectAsState()

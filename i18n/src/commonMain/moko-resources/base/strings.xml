@@ -26,8 +26,8 @@
     <string name="label_settings">Settings</string>
     <string name="label_movies">Movies</string>
     <string name="label_series">Series</string>
-    <string name="label_anime">Anime</string>
-    <string name="label_manga">Manga</string>
+    <string name="label_anime">Watch</string>
+    <string name="label_manga">Read</string>
     <string name="label_all_media">All</string>
     <string name="label_continue_watching_reading">Continue watching &amp; reading</string>
     <string name="label_popular_this_week">Popular this week</string>

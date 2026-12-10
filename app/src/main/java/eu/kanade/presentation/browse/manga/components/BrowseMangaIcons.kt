@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -19,7 +20,9 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.coil.InstalledExtensionIcon
 import eu.kanade.tachiyomi.data.coil.InstalledSourceIcon
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.source.novel.LnReaderNovelSource
 import exh.source.EHentaiSource
+import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Dangerous
 import mihon.icons.materialsymbols.rounded.Warning
@@ -65,6 +68,22 @@ fun MangaSourceIcon(
             Image(
                 painter = painterResource(R.mipmap.ic_exhentai_source),
                 contentDescription = null,
+                modifier = modifier.then(defaultModifier),
+            )
+        }
+
+        LnReaderNovelSource.isLnReaderId(source.id) -> {
+            val context = LocalContext.current
+            val iconUrl = context.appGraph.lnReaderPluginStore.pluginsFlow.value
+                .firstOrNull { LnReaderNovelSource.sourceIdFor(it.id) == source.id }
+                ?.iconUrl
+                ?.takeIf { it.isNotBlank() }
+            val defaultIcon = painterResource(R.mipmap.ic_default_source)
+            AsyncImage(
+                model = iconUrl,
+                contentDescription = null,
+                placeholder = defaultIcon,
+                error = defaultIcon,
                 modifier = modifier.then(defaultModifier),
             )
         }

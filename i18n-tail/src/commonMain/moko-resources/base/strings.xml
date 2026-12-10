@@ -638,4 +638,10 @@
     <string name="pref_eh_use_original_images_summary">Download full-size original images when available</string>
     <string name="pref_eh_use_hah">Use Hentai@Home</string>
     <string name="pref_eh_use_hah_summary">Prefer H@H network nodes for image loading</string>
+
+    <!-- Novel Plugins -->
+    <string name="pref_category_novels">Novel plugins</string>
+    <string name="pref_novels_summary">Install LNReader JS plugins &amp; read light novels under Manga</string>
+    <string name="label_novel_sources">Novel Sources</string>
+    <string name="label_novel_plugins">Novel Plugins</string>
 </resources>
