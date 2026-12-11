@@ -1,40 +1,36 @@
 #!/usr/bin/env bash
-# The ONLY way agents and scripts may run Gradle on this machine.
-# This PC is a live production server that must never go down, so builds are:
-#   - serialized machine-wide (one build at a time, others wait on the lock)
-#   - single-process (no Gradle daemon, no separate Kotlin daemon), memory-capped
-#   - low priority (nice/ionice), and refused when RAM is already tight
-# Usage: scripts/safe-build.sh :app:assembleDebug [more gradle args]
-# To build and install the debug APK on the emulator use scripts/dev-install.sh
+# REFUSED: this PC is a live production server and must NEVER build this repo (owner rule 2026-12-12; a build hit 101C).
+# Build and test on the Mac instead, from your worktree root:
+#   scripts/mac-dev-install.sh --build-only --task :app:assembleDebug
+#   scripts/mac-dev-install.sh --build-only --task ":app:testDebugUnitTest :domain:test"
+# Last stdout line is DONE <path> <sha> or ERROR <CODE> <reason>. The APK lands at
+# app/build/outputs/apk/debug/app-arm64-v8a-debug.apk in your worktree. See docs/RULES.md rule 13.
+# Humans only: ALLOW_PC_BUILD=1 scripts/safe-build.sh <tasks> runs the old guarded local build.
 set -euo pipefail
 
-if [ "$#" -eq 0 ]; then
-  echo "Usage: scripts/safe-build.sh <gradle tasks> [args], e.g. scripts/safe-build.sh :app:assembleDebug" >&2
-  echo "To build and install on the emulator use scripts/dev-install.sh" >&2
-  exit 2
+if [ "${ALLOW_PC_BUILD:-}" != "1" ]; then
+  cat >&2 <<'MSG'
+[safe-build] REFUSED: do not build on this PC (live production server).
+Build and test on the Mac, from your worktree root:
+  scripts/mac-dev-install.sh --build-only --task :app:assembleDebug
+  scripts/mac-dev-install.sh --build-only --task ":app:testDebugUnitTest :domain:test"
+It syncs to the Mac, builds there, and copies the APK / test reports back (no emulator, no adb).
+Never install on the Mac emulator unless the owner says it is free. See docs/RULES.md rule 13.
+MSG
+  exit 77
 fi
-export JAVA_HOME="${SAFE_JAVA_HOME:-/opt/android-studio/jbr}"   # Android Studio JDK: the only one that can compile this project
-LOCK=/tmp/safe-gradle.lock   # shared with ~/.local/bin/safe-gradle so every build on this PC is serialized
+
+export JAVA_HOME="${SAFE_JAVA_HOME:-/opt/android-studio/jbr}"
+LOCK=/tmp/safe-gradle.lock
 MIN_AVAIL_MB=4500
-
 avail_mb() { awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo; }
-
+[ "$#" -gt 0 ] || { echo "Usage: ALLOW_PC_BUILD=1 scripts/safe-build.sh <gradle tasks>" >&2; exit 2; }
 exec 9>"$LOCK"
-if ! flock -n 9; then
-  echo "[safe-build] another build holds the lock; waiting (max 45 min)..."
-  flock -w 2700 9 || { echo "[safe-build] gave up waiting for the build lock" >&2; exit 75; }
-fi
-
-if [ "$(avail_mb)" -lt "$MIN_AVAIL_MB" ]; then
-  echo "[safe-build] only $(avail_mb) MB RAM available (< ${MIN_AVAIL_MB}). Refusing to build; free memory first. To build and install on the emulator use scripts/dev-install.sh" >&2
-  exit 76
-fi
-
+flock -w 2700 9 || { echo "[safe-build] gave up waiting for the build lock" >&2; exit 75; }
+[ "$(avail_mb)" -ge "$MIN_AVAIL_MB" ] || { echo "[safe-build] under ${MIN_AVAIL_MB} MB RAM available; refusing" >&2; exit 76; }
 cd "$(dirname "$0")/.."
 export SAFE_GRADLE=1
 exec nice -n 19 ionice -c3 ./gradlew "$@" \
-  -Dsafe.gradle=1 \
-  --no-daemon --max-workers=3 \
+  -Dsafe.gradle=1 --no-daemon --max-workers=3 \
   -Dorg.gradle.jvmargs="-Xmx3g -XX:+UseSerialGC" \
-  -Dkotlin.compiler.execution.strategy=in-process \
-  -Dorg.gradle.parallel=false
+  -Dkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false

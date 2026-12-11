@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Build the debug APK through scripts/safe-build.sh and install it on the Mac emulator.
+# LEGACY: builds on THIS PC, which is no longer allowed (live production server). Use scripts/mac-dev-install.sh --build-only
+# to build on the Mac, and install on the emulator only when the owner says it is free. Only --no-build/--dry-run still work here.
+# (Old description:) Build the debug APK through scripts/safe-build.sh and install it on the Mac emulator.
 #
 # Run from any worktree of this repo:  scripts/dev-install.sh [options]
 #   --task <gradle-task>  Gradle task to build (default :app:assembleDebug)
@@ -110,6 +112,9 @@ first_error() {
 }
 
 run_build() {
+  if [ "${ALLOW_PC_BUILD:-}" != "1" ]; then
+    fail BUILD_FAILED "do not build on this PC (live production server). Run: scripts/mac-dev-install.sh --build-only --task $TASK (builds on the Mac, copies the APK back, no emulator). See docs/RULES.md rule 13"
+  fi
   mkdir -p "$REPO/build"
   say "building $TASK through scripts/safe-build.sh (log: $LOG); this can queue behind another build"
   "$REPO/scripts/safe-build.sh" "$TASK" >"$LOG" 2>&1
