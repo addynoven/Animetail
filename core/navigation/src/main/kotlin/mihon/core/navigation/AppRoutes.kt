@@ -255,6 +255,9 @@ data object DebugInfoRoute : NavKey
 data object LogViewerRoute : NavKey
 
 @Serializable
+data object ExtensionHealthRoute : NavKey
+
+@Serializable
 data class ExtensionStoresRoute(val isManga: Boolean) : NavKey
 
 @Serializable

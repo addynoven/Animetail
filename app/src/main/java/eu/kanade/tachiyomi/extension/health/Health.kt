@@ -1,9 +1,18 @@
-package neonmanga.debug.exthealth
+package eu.kanade.tachiyomi.extension.health
 
 import kotlinx.serialization.Serializable
 
 /** Outcome of testing one extension (or one of its sources). */
-enum class Health { WORKING, BROKEN, NOT_LOADABLE, SLOW, CLOUDFLARE }
+enum class Health {
+    WORKING,
+    BROKEN,
+    NOT_LOADABLE,
+    SLOW,
+    CLOUDFLARE,
+
+    /** Not tested on purpose: NSFW filtered out by the user's settings, or an extension that isn't trusted. */
+    SKIPPED,
+}
 
 /** One call made against a source: popular, search, details, chapters, pages, hosters, videos... */
 @Serializable
@@ -71,6 +80,17 @@ object HealthClassifier {
         if (sources.isEmpty()) return Health.BROKEN
         val order = listOf(Health.WORKING, Health.SLOW, Health.CLOUDFLARE, Health.BROKEN, Health.NOT_LOADABLE)
         return sources.minBy { order.indexOf(it) }
+    }
+
+    /** The order the results list groups by, worst last. NOT_LOADABLE counts as broken. */
+    enum class Group { WORKING, SLOW, CLOUDFLARE, BROKEN, SKIPPED }
+
+    fun groupOf(health: Health): Group = when (health) {
+        Health.WORKING -> Group.WORKING
+        Health.SLOW -> Group.SLOW
+        Health.CLOUDFLARE -> Group.CLOUDFLARE
+        Health.BROKEN, Health.NOT_LOADABLE -> Group.BROKEN
+        Health.SKIPPED -> Group.SKIPPED
     }
 
     private val movie = Regex("movie|film|cine|flix|streamingcommunity|series|tmdb|vidsrc", RegexOption.IGNORE_CASE)

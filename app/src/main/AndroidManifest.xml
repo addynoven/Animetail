@@ -364,6 +364,12 @@
             android:name=".extension.anime.util.AnimeExtensionInstallService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Advanced mode: the extension health test (Settings > Advanced > Test extensions) -->
+        <service
+            android:name=".extension.health.ExtensionHealthService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
             android:enabled="false"

@@ -68,6 +68,7 @@ import mihon.core.navigation.ClearAnimeDatabaseRoute
 import mihon.core.navigation.ClearDatabaseRoute
 import mihon.core.navigation.DebugInfoRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.ExtensionHealthRoute
 import mihon.core.navigation.LogViewerRoute
 import mihon.core.navigation.OnboardingRoute
 import okhttp3.Headers
@@ -140,6 +141,11 @@ data object SettingsAdvancedScreen : SearchableSettings {
                     context.toast(MR.strings.requires_app_restart)
                     true
                 },
+            ),
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(TLMR.strings.ext_health_title),
+                subtitle = stringResource(TLMR.strings.ext_health_summary),
+                onClick = { navigator.push(ExtensionHealthRoute) },
             ),
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(MR.strings.pref_debug_info),

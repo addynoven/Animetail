@@ -22,7 +22,7 @@ def column_for(r):
     h, kind = r["health"], r["kind"]
     if h in ("WORKING",):
         return "Working - " + {"manga": "Manga", "anime": "Anime", "movies": "Movies", "novels": "Novels"}.get(kind, kind.title())
-    return {"SLOW": "Slow", "CLOUDFLARE": "Cloudflare", "BROKEN": "Not working", "NOT_LOADABLE": "Not loadable"}[h]
+    return {"SLOW": "Slow", "CLOUDFLARE": "Cloudflare", "BROKEN": "Not working", "NOT_LOADABLE": "Not loadable", "SKIPPED": "Skipped"}.get(h, "Not working")
 
 
 def card(r):

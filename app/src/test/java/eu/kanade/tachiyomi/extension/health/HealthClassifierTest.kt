@@ -1,4 +1,4 @@
-package neonmanga.debug.exthealth
+package eu.kanade.tachiyomi.extension.health
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -67,5 +67,12 @@ class HealthClassifierTest {
         assertTrue(HealthClassifier.isMovieExtension("eu.kanade.tachiyomi.animeextension.all.streamingcommunity", "StreamingCommunity"))
         assertTrue(HealthClassifier.isMovieExtension("eu.kanade.tachiyomi.animeextension.en.movies2watch", "Movies2Watch"))
         assertFalse(HealthClassifier.isMovieExtension("eu.kanade.tachiyomi.animeextension.en.gogoanime", "GogoAnime"))
+    }
+
+    @Test
+    fun `skipped and not loadable group as the results screen shows them`() {
+        assertEquals(HealthClassifier.Group.SKIPPED, HealthClassifier.groupOf(Health.SKIPPED))
+        assertEquals(HealthClassifier.Group.BROKEN, HealthClassifier.groupOf(Health.NOT_LOADABLE))
+        assertEquals(HealthClassifier.Group.SLOW, HealthClassifier.groupOf(Health.SLOW))
     }
 }

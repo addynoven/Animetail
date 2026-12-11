@@ -144,3 +144,17 @@ section 14 of the design doc and `docs/related-providers.md`.
 | Settings | Settings > Browse > Related titles: a switch each for AniList, Jikan, Kitsu, MangaUpdates, all on. |
 | Not yet | A device check: a light novel with an anime, an anime with a manga source, AniList blocked (airplane mode for its host or the provider switch off) to see Jikan/Kitsu take over, upgrade over an install (no migration this time). |
 
+
+## Extension health test (Advanced mode, 2026-12-11)
+
+Built and unit tested, **not yet tested on a device**. Settings > Advanced > "Test extensions (beta)" (hidden in Simple mode).
+
+| | |
+|---|---|
+| What it tests | Only **installed** extensions (manga, anime, novel plugins); never installs, updates or removes anything. Network calls only: popular, search, details, chapters/episodes, pages/videos, novel chapter text. The UI is not driven. |
+| Scope | All installed, only manga, anime or novels, or a hand-picked set; "Test again" per extension from the detail dialog; Resume continues a cancelled or interrupted run (results are saved as they come, per extension version). |
+| How it runs | Foreground service with a progress notification and Cancel, a partial wake lock (screen off is fine), 15 s probe pass then 20 s full chain (novels 60 s), stop at the first failing stage, max 2 per host. Wi-Fi only by default (pauses when Wi-Fi drops, with a data-use warning when turned off). 4 at once on phones (2 on low-RAM devices, 6 on big tablets), configurable up to 8, held back while the heap is over 80%. |
+| NSFW | Extensions the content-warning setting hides are marked **Skipped**, not tested. Untrusted extensions are skipped too. |
+| Results | Counts per class, list grouped Working / Slow / Cloudflare / Broken (includes not loadable) / Skipped with filter chips, search, detail dialog. |
+| Report | "Share report" sends `ext-health-report.md` + `.json` (app version, Android API level, extension package/version/class/failing stage/error with URL queries and local paths removed; no library, history, device model or identifiers). "Report to developers" opens a prefilled GitHub new-issue page on `addynoven/NeonManga` (label `extension-health`, counts and the broken/slow list cut to 7000 URL characters); the user attaches the shared files and presses Submit. Nothing is uploaded automatically. **Issues must be enabled on the repository** for this to work. |
+| Code | Core in `app/src/main/.../extension/health/` (ships in every build). The adb receiver, the installer and `scripts/ext-health.sh` support stay in `app/src/debug` (debug builds only). |

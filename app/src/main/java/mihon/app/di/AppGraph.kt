@@ -277,6 +277,7 @@ interface AppGraph : ViewModelGraph {
     val basePreferences: BasePreferences
     val uiPreferences: UiPreferences
     val modePreferences: eu.kanade.domain.ui.ModePreferences
+    val extensionHealthPreferences: eu.kanade.tachiyomi.extension.health.ExtensionHealthPreferences
     val defaultSourcesManager: eu.kanade.tachiyomi.ui.simple.DefaultSourcesManager
     val exhPreferences: exh.source.ExhPreferences
     val liveSourceStore: eu.kanade.tachiyomi.live.LiveSourceStore

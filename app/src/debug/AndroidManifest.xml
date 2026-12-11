@@ -11,7 +11,7 @@
             android:name="neonmanga.debug.uicheck.UiCheckSourcesReceiver"
             android:exported="true" />
         <service
-            android:name="neonmanga.debug.exthealth.ExtensionHealthService"
+            android:name="neonmanga.debug.exthealth.DebugExtensionHealthService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
     </application>
