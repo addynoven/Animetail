@@ -429,18 +429,16 @@ class ExtensionHealthRunner(
     private suspend fun refreshManga() {
         runCatching { graph.mangaExtensionManager.findAvailableExtensions() }
         runCatching { graph.mangaExtensionManager.checkForUpdates() }
-        withTimeoutOrNull(60_000L) {
-            while (graph.mangaExtensionManager.availableExtensionsFlow.value.isEmpty()) delay(500)
-        }
+        // The listing is a lazily shared flow: reading .value without a collector never fills it
+        withTimeoutOrNull(60_000L) { graph.mangaExtensionManager.availableExtensionsFlow.first { it.isNotEmpty() } }
         log("manga listing: ${graph.mangaExtensionManager.availableExtensionsFlow.value.size}")
     }
 
     private suspend fun refreshAnime() {
         runCatching { graph.animeExtensionManager.findAvailableExtensions() }
         runCatching { graph.animeExtensionManager.checkForUpdates() }
-        withTimeoutOrNull(60_000L) {
-            while (graph.animeExtensionManager.availableExtensionsFlow.value.isEmpty()) delay(500)
-        }
+        // The listing is a lazily shared flow: reading .value without a collector never fills it
+        withTimeoutOrNull(60_000L) { graph.animeExtensionManager.availableExtensionsFlow.first { it.isNotEmpty() } }
         log("anime listing: ${graph.animeExtensionManager.availableExtensionsFlow.value.size}")
     }
 
