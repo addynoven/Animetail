@@ -1,15 +1,7 @@
-## Important if you are updating from 0.22.0.0 or older
-
-The app now has its own identity (`com.neonmanga.app`), so Android treats it as a new app and it will **not** update the old one.
-
-1. In the old app: Settings, Data and storage, create a backup.
-2. Install the APK from this release (arm64 for almost every phone).
-3. In the new app: Settings, Data and storage, restore the backup.
-
-You can uninstall the old app afterwards.
-
 ## What is new
 
-- Neon Manga branding everywhere: new logo, name, links and update checks.
-- The Support page and donation popup are gone.
-- The Simple mode manga Browse picks sources for you and installs missing ones.
+- Google Cast improvements: casting from the anime screen, plus queue and speed fixes.
+- Streams that disguise their segments as web pages are now named after their real format.
+- A video that ends long before its stated length is now handled as a playback error instead of stopping silently.
+
+Updating from 0.22.1.0 works like any other update. If you are still on 0.22.0.0 or older, the app has a new identity (`com.neonmanga.app`): back up in the old app first (Settings, Data and storage), install this APK, then restore the backup.
