@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -12,6 +13,7 @@ import eu.kanade.core.util.ifAnimeSourcesLoaded
 import eu.kanade.presentation.browse.anime.GlobalAnimeSearchScreen
 import mihon.core.navigation.AnimeRoute
 import mihon.core.navigation.BrowseAnimeSourceRoute
+import eu.kanade.presentation.components.BulkDuplicateDialogHost
 import mihon.core.navigation.LocalNavigator
 import tachiyomi.presentation.core.screens.LoadingScreen
 
@@ -31,11 +33,22 @@ fun GlobalAnimeSearchScreen(
         create(searchQuery, extensionFilter)
     }
     val state by viewModel.state.collectAsState()
+    val bulkState by viewModel.bulk.state.collectAsState()
     var showSingleLoadingScreen by remember {
         mutableStateOf(
             searchQuery.isNotEmpty() && !extensionFilter.isNullOrEmpty() && state.total == 1,
         )
     }
+
+    BackHandler(enabled = bulkState.selectionMode) {
+        viewModel.bulk.setSelectionMode(false)
+    }
+    BulkDuplicateDialogHost(
+        dialog = bulkState.dialog,
+        controller = viewModel.bulk,
+        titleOf = { it.title },
+        onShowEntry = { navigator.push(AnimeRoute(it.id)) },
+    )
 
     if (showSingleLoadingScreen) {
         LoadingScreen()
@@ -77,7 +90,16 @@ fun GlobalAnimeSearchScreen(
                 ),
             )
         },
-        onClickItem = { navigator.push(AnimeRoute(it.id, true)) },
-        onLongClickItem = { navigator.push(AnimeRoute(it.id, true)) },
+        onClickItem = {
+            if (bulkState.selectionMode) {
+                viewModel.bulk.toggleSelection(it)
+            } else {
+                navigator.push(AnimeRoute(it.id, true))
+            }
+        },
+        onLongClickItem = { viewModel.bulk.toggleSelection(it) },
+        bulkState = bulkState,
+        onClearSelection = { viewModel.bulk.setSelectionMode(false) },
+        onAddSelection = viewModel.bulk::addSelectionToLibrary,
     )
 }

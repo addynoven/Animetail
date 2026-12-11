@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.browse.GlobalSearchErrorResultItem
 import eu.kanade.presentation.browse.GlobalSearchLoadingResultItem
 import eu.kanade.presentation.browse.GlobalSearchResultItem
+import eu.kanade.presentation.components.BulkSelectionToolbar
+import eu.kanade.tachiyomi.ui.browse.bulk.BulkFavoriteState
 import eu.kanade.presentation.browse.manga.components.GlobalMangaSearchCardRow
 import eu.kanade.presentation.browse.manga.components.GlobalMangaSearchToolbar
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -30,9 +32,20 @@ fun GlobalMangaSearchScreen(
     onClickSource: (CatalogueSource) -> Unit,
     onClickItem: (Manga) -> Unit,
     onLongClickItem: (Manga) -> Unit,
+    bulkState: BulkFavoriteState<Manga> = BulkFavoriteState(),
+    onClearSelection: () -> Unit = {},
+    onAddSelection: () -> Unit = {},
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
+            if (bulkState.selectionMode) {
+                BulkSelectionToolbar(
+                    selectedCount = bulkState.selection.size,
+                    isRunning = bulkState.isRunning,
+                    onClickClearSelection = onClearSelection,
+                    onChangeCategoryClick = onAddSelection,
+                )
+            } else {
             GlobalMangaSearchToolbar(
                 searchQuery = state.searchQuery,
                 progress = state.progress,
@@ -46,6 +59,7 @@ fun GlobalMangaSearchScreen(
                 onToggleResults = onToggleResults,
                 scrollBehavior = scrollBehavior,
             )
+            }
         },
     ) { paddingValues ->
         GlobalSearchContent(
@@ -55,6 +69,7 @@ fun GlobalMangaSearchScreen(
             onClickSource = onClickSource,
             onClickItem = onClickItem,
             onLongClickItem = onLongClickItem,
+            selection = bulkState.selection.mapTo(HashSet()) { it.id },
         )
     }
 }
@@ -68,6 +83,7 @@ internal fun GlobalSearchContent(
     onClickItem: (Manga) -> Unit,
     onLongClickItem: (Manga) -> Unit,
     fromSourceId: Long? = null,
+    selection: Set<Long> = emptySet(),
 ) {
     LazyColumn(
         contentPadding = contentPadding,
@@ -93,6 +109,7 @@ internal fun GlobalSearchContent(
                                 getManga = getManga,
                                 onClick = onClickItem,
                                 onLongClick = onLongClickItem,
+                                selection = selection,
                             )
                         }
 

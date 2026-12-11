@@ -30,6 +30,7 @@ fun GlobalAnimeSearchCardRow(
     getAnime: @Composable (Anime) -> State<Anime>,
     onClick: (Anime) -> Unit,
     onLongClick: (Anime) -> Unit,
+    selection: Set<Long> = emptySet(),
 ) {
     if (titles.isEmpty()) {
         EmptyResultItem()
@@ -46,6 +47,7 @@ fun GlobalAnimeSearchCardRow(
                 title = title.title,
                 cover = title.asAnimeCover(),
                 isFavorite = title.favorite,
+                isSelected = title.id in selection,
                 onClick = { onClick(title) },
                 onLongClick = { onLongClick(title) },
             )
@@ -58,11 +60,13 @@ private fun AnimeItem(
     title: String,
     cover: AnimeCover,
     isFavorite: Boolean,
+    isSelected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     Box(modifier = Modifier.width(96.dp)) {
         EntryComfortableGridItem(
+            isSelected = isSelected,
             title = title,
             titleMaxLines = 3,
             coverData = cover,

@@ -30,6 +30,7 @@ fun GlobalMangaSearchCardRow(
     getManga: @Composable (Manga) -> State<Manga>,
     onClick: (Manga) -> Unit,
     onLongClick: (Manga) -> Unit,
+    selection: Set<Long> = emptySet(),
 ) {
     if (titles.isEmpty()) {
         EmptyResultItem()
@@ -46,6 +47,7 @@ fun GlobalMangaSearchCardRow(
                 title = title.title,
                 cover = title.asMangaCover(),
                 isFavorite = title.favorite,
+                isSelected = title.id in selection,
                 onClick = { onClick(title) },
                 onLongClick = { onLongClick(title) },
             )
@@ -58,11 +60,13 @@ private fun MangaItem(
     title: String,
     cover: MangaCover,
     isFavorite: Boolean,
+    isSelected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     Box(modifier = Modifier.width(96.dp)) {
         EntryComfortableGridItem(
+            isSelected = isSelected,
             title = title,
             titleMaxLines = 3,
             coverData = cover,

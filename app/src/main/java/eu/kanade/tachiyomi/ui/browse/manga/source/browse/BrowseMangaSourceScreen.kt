@@ -43,6 +43,7 @@ import eu.kanade.presentation.browse.SavedSearchDeleteDialog
 import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.browse.manga.MissingSourceScreen
 import eu.kanade.presentation.browse.manga.components.BrowseMangaSourceToolbar
+import eu.kanade.presentation.components.BulkDuplicateDialogHost
 import eu.kanade.presentation.components.BulkSelectionToolbar
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.manga.DuplicateMangaDialog
@@ -91,6 +92,7 @@ fun BrowseMangaSourceScreen(
             create(sourceId = sourceId, listingQuery = listingQuery)
         }
     val state by viewModel.state.collectAsState()
+    val bulkState by viewModel.bulk.state.collectAsState()
 
     val navigator = LocalNavigator.current
     val resultEventBus = LocalResultEventBus.current
@@ -156,8 +158,8 @@ fun BrowseMangaSourceScreen(
         }
     }
 
-    BackHandler(enabled = state.selectionMode) {
-        viewModel.toggleSelectionMode(false)
+    BackHandler(enabled = bulkState.selectionMode) {
+        viewModel.bulk.setSelectionMode(false)
     }
 
     Scaffold(
@@ -167,15 +169,15 @@ fun BrowseMangaSourceScreen(
                     .background(MaterialTheme.colorScheme.surface)
                     .onSizeChanged { topBarHeight = it.height },
             ) {
-                if (state.selectionMode) {
+                if (bulkState.selectionMode) {
                     val loadedManga = mangaList.itemSnapshotList.items.mapNotNull { it?.value }
                     BulkSelectionToolbar(
-                        selectedCount = state.selection.size,
-                        isRunning = state.isBulkRunning,
-                        onClickClearSelection = { viewModel.toggleSelectionMode(false) },
-                        onChangeCategoryClick = { viewModel.bulkAddToLibrary(loadedManga) },
-                        onSelectAll = { viewModel.selectAll(loadedManga.map { it.id }) },
-                        onReverseSelection = { viewModel.reverseSelection(loadedManga.map { it.id }) },
+                        selectedCount = bulkState.selection.size,
+                        isRunning = bulkState.isRunning,
+                        onClickClearSelection = { viewModel.bulk.setSelectionMode(false) },
+                        onChangeCategoryClick = { viewModel.bulk.addSelectionToLibrary() },
+                        onSelectAll = { viewModel.bulk.selectAll(loadedManga) },
+                        onReverseSelection = { viewModel.bulk.reverseSelection(loadedManga) },
                     )
                 } else {
                     BrowseMangaSourceToolbar(
@@ -189,7 +191,7 @@ fun BrowseMangaSourceScreen(
                         onHelpClick = onHelpClick,
                         onSettingsClick = { navigator.push(MangaSourcePreferencesRoute(sourceId)) },
                         onSearch = viewModel::search,
-                        toggleSelectionMode = { viewModel.toggleSelectionMode() },
+                        toggleSelectionMode = { viewModel.bulk.setSelectionMode(true) },
                     )
                 }
 
@@ -275,13 +277,13 @@ fun BrowseMangaSourceScreen(
             onHelpClick = { uriHandler.openUri(Constants.URL_HELP) },
             onLocalSourceHelpClick = onHelpClick,
             onMangaClick = {
-                if (state.selectionMode) {
-                    viewModel.toggleSelection(it.id)
+                if (bulkState.selectionMode) {
+                    viewModel.bulk.toggleSelection(it)
                 } else {
                     navigator.push(MangaRoute(it.id, true))
                 }
             },
-            selection = state.selection,
+            selection = bulkState.selection.mapTo(HashSet()) { it.id },
             onMangaLongClick = { manga ->
                 scope.launchIO {
                     val duplicateManga = viewModel.getDuplicateLibraryManga(manga)
@@ -304,6 +306,13 @@ fun BrowseMangaSourceScreen(
             },
         )
     }
+
+    BulkDuplicateDialogHost(
+        dialog = bulkState.dialog,
+        controller = viewModel.bulk,
+        titleOf = { it.title },
+        onShowEntry = { navigator.push(MangaRoute(it.id)) },
+    )
 
     val onDismissRequest = { viewModel.setDialog(null) }
     when (val dialog = state.dialog) {

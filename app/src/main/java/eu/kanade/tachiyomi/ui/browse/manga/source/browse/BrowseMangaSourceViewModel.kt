@@ -21,16 +21,17 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.core.preference.asState
+import eu.kanade.domain.entries.manga.interactor.AddMangaToLibrary
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.source.anime.interactor.InsertSavedSearch
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.ui.browse.bulk.MangaBulkFavorite
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -66,7 +67,6 @@ import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
-import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.anime.interactor.GetSavedSearchBySourceId
@@ -76,7 +76,6 @@ import tachiyomi.domain.source.anime.model.SavedSearch
 import tachiyomi.domain.source.manga.interactor.GetRemoteManga
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.i18n.tail.TLMR
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
 
@@ -92,11 +91,11 @@ class BrowseMangaSourceViewModel(
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
     private val getCategories: GetMangaCategories,
     private val setMangaCategories: SetMangaCategories,
-    private val setMangaDefaultChapterFlags: SetMangaDefaultChapterFlags,
     private val getManga: GetManga,
     private val networkToLocalManga: NetworkToLocalManga,
     private val updateManga: UpdateManga,
-    private val addTracks: AddMangaTracks,
+    private val addMangaToLibrary: AddMangaToLibrary,
+    bulkFavorite: MangaBulkFavorite,
     getIncognitoState: GetMangaIncognitoState,
     private val getSavedSearchBySourceId: GetSavedSearchBySourceId,
     private val insertSavedSearch: InsertSavedSearch,
@@ -113,6 +112,9 @@ class BrowseMangaSourceViewModel(
     interface Factory : ManualViewModelAssistedFactory {
         fun create(sourceId: Long, listingQuery: String?): BrowseMangaSourceViewModel
     }
+
+    /** Selection and bulk "add to library" of this screen. */
+    val bulk = bulkFavorite.create(viewModelScope)
 
     var displayMode by sourcePreferences.sourceDisplayMode.asState(viewModelScope)
 
@@ -290,9 +292,9 @@ class BrowseMangaSourceViewModel(
                 manga.removeCovers(coverCache)
                 MangaUpdate(manga.id) { favoriteAt = null }
             } else {
-                setMangaDefaultChapterFlags.await(manga)
-                addTracks.bindEnhancedTrackers(manga, sourceManager.getOrStub(manga.source))
-                MangaUpdate(manga.id) { favoriteAt = Clock.System.now().toEpochMilliseconds() }
+                // Flags, trackers, favorite and the first chapter fetch: the same path the bulk add uses
+                addMangaToLibrary.await(manga)
+                return@launch
             }
 
             updateManga.await(update)
@@ -380,60 +382,6 @@ class BrowseMangaSourceViewModel(
 
     fun setToolbarQuery(query: String?) {
         state.update { it.copy(toolbarQuery = query) }
-    }
-
-    fun toggleSelectionMode(newMode: Boolean? = null) {
-        state.update {
-            val mode = newMode ?: !it.selectionMode
-            it.copy(
-                selectionMode = mode,
-                selection = if (mode) it.selection else emptySet(),
-            )
-        }
-    }
-
-    fun toggleSelection(mangaId: Long) {
-        state.update {
-            val next = if (mangaId in it.selection) it.selection - mangaId else it.selection + mangaId
-            it.copy(selection = next, selectionMode = next.isNotEmpty() || it.selectionMode)
-        }
-    }
-
-    fun selectAll(ids: List<Long>) {
-        state.update { it.copy(selection = it.selection + ids, selectionMode = true) }
-    }
-
-    fun reverseSelection(ids: List<Long>) {
-        state.update {
-            val next = ids.filterNot { id -> id in it.selection }.toSet()
-            it.copy(selection = next)
-        }
-    }
-
-    fun bulkAddToLibrary(loadedManga: List<Manga>) {
-        val selectedIds = state.value.selection
-        if (selectedIds.isEmpty()) return
-        val targets = loadedManga.filter { it.id in selectedIds && !it.favorite }
-        state.update { it.copy(isBulkRunning = true) }
-        viewModelScope.launchIO {
-            try {
-                val categories = getCategories()
-                val defaultCategoryId = libraryPreferences.defaultCategory.get()
-                val defaultCategory = categories.find { it.id == defaultCategoryId.toLong() }
-                targets.forEach { manga ->
-                    if (defaultCategory != null) {
-                        moveMangaToCategories(manga, defaultCategory)
-                    } else {
-                        moveMangaToCategories(manga)
-                    }
-                    setMangaDefaultChapterFlags.await(manga)
-                    addTracks.bindEnhancedTrackers(manga, sourceManager.getOrStub(manga.source))
-                    updateManga.await(MangaUpdate(manga.id) { favoriteAt = Clock.System.now().toEpochMilliseconds() })
-                }
-            } finally {
-                state.update { it.copy(isBulkRunning = false, selectionMode = false, selection = emptySet()) }
-            }
-        }
     }
 
     sealed class Listing(open val query: String?, open val filters: FilterList) {
@@ -585,9 +533,6 @@ class BrowseMangaSourceViewModel(
         val toolbarQuery: String? = null,
         val dialog: Dialog? = null,
         val savedSearches: ImmutableList<SavedSearch> = persistentListOf(),
-        val selectionMode: Boolean = false,
-        val selection: Set<Long> = emptySet(),
-        val isBulkRunning: Boolean = false,
     ) {
         val isUserQuery get() = listing is Listing.Search && !listing.query.isNullOrEmpty()
     }

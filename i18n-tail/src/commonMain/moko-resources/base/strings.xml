@@ -927,4 +927,11 @@
     <string name="pref_treat_early_end_as_error">Treat an early end as an error</string>
     <string name="pref_treat_early_end_as_error_summary">A video that stops long before its end, or jumps to it by itself, isn\'t marked as watched and doesn\'t start the next episode</string>
     <string name="player_video_ended_early">The video ended before its end</string>
+    <string name="bulk_duplicate_title">Already in your library</string>
+    <string name="bulk_duplicate_message">\"%1$s\" has the same name as \"%2$s\", which is already in your library. What do you want to do with it?</string>
+    <string name="bulk_duplicate_allow">Allow it</string>
+    <string name="bulk_duplicate_skip">Skip it</string>
+    <string name="bulk_duplicate_show">Show entry</string>
+    <string name="bulk_duplicate_allow_all">Allow all</string>
+    <string name="bulk_duplicate_skip_all">Skip all</string>
 </resources>

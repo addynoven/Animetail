@@ -47,6 +47,7 @@ import eu.kanade.presentation.browse.SavedSearchDeleteDialog
 import eu.kanade.presentation.browse.anime.BrowseAnimeSourceContent
 import eu.kanade.presentation.browse.anime.MissingSourceScreen
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceToolbar
+import eu.kanade.presentation.components.BulkDuplicateDialogHost
 import eu.kanade.presentation.components.BulkSelectionToolbar
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
@@ -104,6 +105,7 @@ fun BrowseAnimeSourceScreen(
             )
         }
     val state by viewModel.state.collectAsState()
+    val bulkState by viewModel.bulk.state.collectAsState()
 
     val navigator = LocalNavigator.current
     val navigateUp: () -> Unit = {
@@ -155,8 +157,8 @@ fun BrowseAnimeSourceScreen(
     var topBarHeight by remember { mutableIntStateOf(0) }
     val animeList = viewModel.animePagerFlowFlow.collectAsLazyPagingItems()
 
-    BackHandler(enabled = state.selectionMode) {
-        viewModel.toggleSelectionMode(false)
+    BackHandler(enabled = bulkState.selectionMode) {
+        viewModel.bulk.setSelectionMode(false)
     }
 
     Scaffold(
@@ -166,15 +168,15 @@ fun BrowseAnimeSourceScreen(
                     .background(MaterialTheme.colorScheme.surface)
                     .onSizeChanged { topBarHeight = it.height },
             ) {
-                if (state.selectionMode) {
+                if (bulkState.selectionMode) {
                     val loadedAnime = animeList.itemSnapshotList.items.mapNotNull { it?.value }
                     BulkSelectionToolbar(
-                        selectedCount = state.selection.size,
-                        isRunning = state.isBulkRunning,
-                        onClickClearSelection = { viewModel.toggleSelectionMode(false) },
-                        onChangeCategoryClick = { viewModel.bulkAddToLibrary(loadedAnime) },
-                        onSelectAll = { viewModel.selectAll(loadedAnime.map { it.id }) },
-                        onReverseSelection = { viewModel.reverseSelection(loadedAnime.map { it.id }) },
+                        selectedCount = bulkState.selection.size,
+                        isRunning = bulkState.isRunning,
+                        onClickClearSelection = { viewModel.bulk.setSelectionMode(false) },
+                        onChangeCategoryClick = { viewModel.bulk.addSelectionToLibrary() },
+                        onSelectAll = { viewModel.bulk.selectAll(loadedAnime) },
+                        onReverseSelection = { viewModel.bulk.reverseSelection(loadedAnime) },
                     )
                 } else {
                     BrowseAnimeSourceToolbar(
@@ -188,7 +190,7 @@ fun BrowseAnimeSourceScreen(
                         onHelpClick = onHelpClick,
                         onSettingsClick = { navigator.push(AnimeSourcePreferencesRoute(sourceId)) },
                         onSearch = viewModel::search,
-                        toggleSelectionMode = { viewModel.toggleSelectionMode() },
+                        toggleSelectionMode = { viewModel.bulk.setSelectionMode(true) },
                     )
                 }
 
@@ -284,13 +286,13 @@ fun BrowseAnimeSourceScreen(
             onHelpClick = { uriHandler.openUri(Constants.URL_HELP) },
             onLocalAnimeSourceHelpClick = onHelpClick,
             onAnimeClick = {
-                if (state.selectionMode) {
-                    viewModel.toggleSelection(it.id)
+                if (bulkState.selectionMode) {
+                    viewModel.bulk.toggleSelection(it)
                 } else {
                     navigator.push(AnimeRoute(it.id, true))
                 }
             },
-            selection = state.selection,
+            selection = bulkState.selection.mapTo(HashSet()) { it.id },
             onAnimeLongClick = { anime ->
                 scope.launchIO {
                     val duplicateAnime = viewModel.getDuplicateAnimelibAnime(anime)
@@ -313,6 +315,13 @@ fun BrowseAnimeSourceScreen(
             },
         )
     }
+
+    BulkDuplicateDialogHost(
+        dialog = bulkState.dialog,
+        controller = viewModel.bulk,
+        titleOf = { it.title },
+        onShowEntry = { navigator.push(AnimeRoute(it.id)) },
+    )
 
     val onDismissRequest = { viewModel.setDialog(null) }
     when (val dialog = state.dialog) {
