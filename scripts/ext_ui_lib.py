@@ -283,3 +283,8 @@ def verdict(steps: dict, log: dict, crashed: bool) -> tuple:
             return "BROKEN", stage, r.get("why") or "still loading after timeout"
         return "BROKEN", stage, reason
     return "WORKING", None, None
+
+
+def is_anr(s: Screen) -> bool:
+    """The system "<app> isn't responding" dialog."""
+    return any(re.search(r"isn't responding|keeps stopping|has stopped", t) for t in s.all_text())

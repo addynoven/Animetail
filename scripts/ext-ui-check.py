@@ -84,6 +84,19 @@ def start_app():
     time.sleep(2.0)
 
 
+def restart_app():
+    """Force-stop (never uninstall or clear data) and relaunch; used after a crash or ANR."""
+    adb("shell", "am", "force-stop", PKG)
+    time.sleep(1.0)
+    start_app()
+
+
+def ensure_clean_app():
+    """Before each extension: the app must be alive with our MainActivity on top and no ANR dialog."""
+    if not app_pid() or PKG not in top_activity() or lib.is_anr(dump()):
+        restart_app()
+
+
 def open_browse(source_id, anime):
     adb("shell", "am", "start", "-n", MAIN, "-a", "neonmanga.debug.OPEN_BROWSE", "--el", "sourceId", str(source_id),
         "--ez", "anime", "true" if anime else "false", "-f", "0x24000000")  # CLEAR_TOP | SINGLE_TOP
@@ -192,11 +205,9 @@ def pick_source(entry):
 def check(t, src, shots_dir):
     anime = t["kind"] in ("anime", "movies")
     t0 = time.time()
+    ensure_clean_app()
     adb("logcat", "-c")
     pid0 = app_pid()
-    if not pid0:
-        start_app()
-        pid0 = app_pid()
     open_browse(src["id"], anime)
     steps, evidence, shot_screen = {}, [], None
 
@@ -250,8 +261,11 @@ def check(t, src, shots_dir):
 
     time.sleep(0.3)
     pid1 = app_pid()
-    crashed = (not pid1) or (pid0 != pid1)
+    anr = shot_screen is not None and lib.is_anr(shot_screen)
+    crashed = (not pid1) or (pid0 != pid1) or anr
     log = lib.analyze_logcat(adb("logcat", "-d", "-v", "brief", *(["--pid=" + pid1] if pid1 else []), "*:W", timeout=30))
+    if anr:
+        log["fatal"] = ["ANR: app isn't responding"] + log["fatal"]
     v, stage, reason = lib.verdict(steps, log, crashed)
 
     r = {"kind": t["kind"], "pkg": t["pkg"], "name": t["name"], "group": t["group"], "site": t["site"],
@@ -265,8 +279,8 @@ def check(t, src, shots_dir):
         path = os.path.join(shots_dir, f"{t['pkg']}.png")
         if screenshot(path):
             r["screenshot"] = os.path.relpath(path, os.path.dirname(shots_dir))
-    if v == "CRASH" or not pid1:
-        start_app()
+    if v == "CRASH" or not pid1 or anr:
+        restart_app()
     else:
         # leave the reader/player and any dialog so the next extension starts from a clean state
         adb("shell", "am", "start", "-n", MAIN, "-f", "0x24000000")
