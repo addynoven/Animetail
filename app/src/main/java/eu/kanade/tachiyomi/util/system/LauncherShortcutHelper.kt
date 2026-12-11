@@ -15,7 +15,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
  * When disabled, any previously pushed dynamic shortcut is removed so static launcher shortcuts remain unchanged.
  */
 object LauncherShortcutHelper {
-    private const val RESUME_SHORTCUT_ID = "animetail_resume_last_entry"
+    private const val RESUME_SHORTCUT_ID = "neonmanga_resume_last_entry"
 
     fun updateMangaResumeShortcut(
         context: Context,

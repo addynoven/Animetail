@@ -989,7 +989,7 @@ function __makeCheerio() {
     Cheerio.prototype = new Proxy(P, {
         get: function (target, key, receiver) {
             if (key in target || typeof key !== 'string' || PASS[key] || /^\d+§/.test(key)) return Reflect.get(target, key, receiver);
-            return function () { throw new Error("cheerio method '." + key + "()' is not supported by the Animetail LNReader runtime"); };
+            return function () { throw new Error("cheerio method '." + key + "()' is not supported by the Neon Manga LNReader runtime"); };
         }
     });
     Cheerio.prototype.constructor = Cheerio;

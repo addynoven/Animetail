@@ -261,7 +261,7 @@ Background updates: add one `PeriodicWorkRequest` (e.g. 12 h, network connected)
 
 ### 7.3 Remote config
 
-Fetched on start (and by the job), cached on disk, with a **built-in copy in `assets/`** as the final fallback. Hosted in our repo: `https://raw.githubusercontent.com/addynoven/Animetail/custom/config/default-sources.json` (GitHub raw has a ~5 minute cache; fine). The owner rotates it by committing a JSON edit, every ~3 months or sooner.
+Fetched on start (and by the job), cached on disk, with a **built-in copy in `assets/`** as the final fallback. Hosted in our repo: `https://raw.githubusercontent.com/addynoven/NeonManga/custom/config/default-sources.json` (GitHub raw has a ~5 minute cache; fine). The owner rotates it by committing a JSON edit, every ~3 months or sooner.
 
 Rules for the client: parse leniently (`ignoreUnknownKeys`), validate every entry, and **ignore the whole file if it fails to parse or the schema is newer than we understand** (keep the cache, then the built-in). A remote config can only choose among **stores the user already has seeded**, or stores listed in `allowedStores` with a full signing fingerprint; it can never inject an arbitrary APK URL. This keeps a compromised JSON from installing code: the worst it can do is pick a different extension from a repo we already trust.
 

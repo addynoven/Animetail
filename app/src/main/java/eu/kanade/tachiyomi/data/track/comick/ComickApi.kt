@@ -351,9 +351,9 @@ class ComickApi(
             scheme == REDIRECT_SCHEME && path == REDIRECT_PATH
 
         internal fun userAgent(): String = buildString {
-            append("Animetail/v${BuildConfig.VERSION_NAME} ")
+            append("NeonManga/v${BuildConfig.VERSION_NAME} ")
             append("(${BuildConfig.APPLICATION_ID}) (${BuildConfig.COMMIT_SHA}) ")
-            append("(Android) (https://github.com/Animetailapp/Animetail)")
+            append("(Android) (https://github.com/addynoven/NeonManga)")
         }
 
         private const val LIBRARY_WRITE_SCOPE = "library:write"

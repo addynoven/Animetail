@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   sync:
-    if: github.repository == 'addynoven/Animetail'
+    if: github.repository == 'addynoven/NeonManga'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

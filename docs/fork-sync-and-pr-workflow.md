@@ -2,7 +2,7 @@
 
 > Solo project update (2026-12-10): fork-only work no longer needs a PR. Commit to `custom` and `git push fork custom`. The PR steps below apply to upstream contributions only. See `docs/RULES.md`.
 
-How `addynoven/Animetail` (the fork) stays up to date with `Animetailapp/Animetail`
+How `addynoven/NeonManga` (the fork) stays up to date with `Animetailapp/Animetail`
 (upstream), why we never push to `master`, and how to finish a feature branch.
 
 Source of truth for the automation: `.github/workflows/sync-upstream.yml`.
@@ -20,7 +20,7 @@ Source of truth for the automation: `.github/workflows/sync-upstream.yml`.
 Git remotes in a local checkout:
 
 - `origin` → `Animetailapp/Animetail` (upstream)
-- `fork` → `addynoven/Animetail` (our fork)
+- `fork` → `addynoven/NeonManga` (our fork)
 
 The GitHub default branch of the fork is `custom`, so a plain "new PR" on the fork
 targets `custom`, not `master`.
@@ -34,7 +34,7 @@ upstream is what makes the sync safe and automatic.
 
 Workflow: **Weekly Safe Upstream Sync & Release**. Runs every Sunday 00:00 UTC
 (`cron: 0 0 * * 0`) or on demand (Actions → *Run workflow*, with an optional
-`publish_release` checkbox). It only runs on `addynoven/Animetail`, never on upstream.
+`publish_release` checkbox). It only runs on `addynoven/NeonManga`, never on upstream.
 
 Steps, in order:
 
@@ -75,7 +75,7 @@ only **or** meant for upstream, decided by what it was branched from.
 | Example | `feat/novel-support` | `feat/clean-entry-title` (upstream PR #593) |
 | Branched from | `custom` | upstream `master` |
 | Contains fork-only commits (rebrand, CI, release config)? | yes, inherited from `custom` | no, only the feature commits |
-| Target repo / branch | `addynoven/Animetail` ← `custom` | `Animetailapp/Animetail` ← `master` |
+| Target repo / branch | `addynoven/NeonManga` ← `custom` | `Animetailapp/Animetail` ← `master` |
 
 ### Fork-only feature (e.g. novel support)
 
@@ -88,7 +88,7 @@ upstream PR.** Upstream cannot and should not take those.
 Instead, open the PR **inside the fork**, base `custom`:
 
 ```bash
-gh pr create -R addynoven/Animetail \
+gh pr create -R addynoven/NeonManga \
   --base custom --head feat/novel-support \
   --title 'feat(novel): LNReader plugin runtime, reader, Browse split' \
   --body-file <description.md>
@@ -143,7 +143,7 @@ git push fork --delete feat/my-thing
 git fetch origin fork
 git rev-list --left-right --count origin/master...fork/master   # should be "0 0"
 git rev-list --left-right --count origin/master...fork/custom   # left = behind upstream, right = our fork-only commits
-gh run list -R addynoven/Animetail --limit 5                    # recent sync runs
+gh run list -R addynoven/NeonManga --limit 5                    # recent sync runs
 ```
 
 - `fork/master` behind upstream (left number above 0) means the sync has not run yet. It

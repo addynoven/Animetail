@@ -191,7 +191,7 @@ private fun ExtensionStoresListItem(
 
 // KMK -->
 fun repoResId(signingKey: String) = when (signingKey) {
-    ANIMETAIL_SIGNATURE -> R.mipmap.animetail
+    ANIMETAIL_SIGNATURE -> R.mipmap.ic_official_store
     KEIYOUSHI_SIGNATURE -> R.mipmap.keiyoushi
     else -> R.mipmap.extension
 }
@@ -201,7 +201,7 @@ fun repoResId(signingKey: String) = when (signingKey) {
 fun ExtensionStoresContentPreview() {
     val contact = ExtensionStore.Contact("https://repo", null)
     val stores = listOf(
-        ExtensionStore("https://repo", "Animetail", "", ANIMETAIL_SIGNATURE, contact, false),
+        ExtensionStore("https://repo", "Official", "", ANIMETAIL_SIGNATURE, contact, false),
         ExtensionStore("https://repo", "Keiyoushi", "", KEIYOUSHI_SIGNATURE, contact, false),
         ExtensionStore("https://repo", "Other", "", "key2", contact, false),
     )

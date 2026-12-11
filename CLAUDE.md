@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-"Neon Manga": a personal fork (`addynoven/Animetail`) of Animetail (`Animetailapp/Animetail`), which is itself an Aniyomi/Mihon derivative. It reads manga, watches anime, and (merged into `custom`) reads novels. It also carries TachiyomiSY, Komikku and J2K features. Package `com.dark.animetailv2` (debug adds `.dev`; the `nightly` build type adds `.debug`).
+"Neon Manga": a personal fork (`addynoven/NeonManga`) of Animetail (`Animetailapp/Animetail`), which is itself an Aniyomi/Mihon derivative. It reads manga, watches anime, and (merged into `custom`) reads novels. It also carries TachiyomiSY, Komikku and J2K features. Package `com.dark.animetailv2` (debug adds `.dev`; the `nightly` build type adds `.debug`).
 
 ## Commands
 
@@ -50,3 +50,5 @@ Novels are not an extension-APK source. They use LNReader JS plugins.
 - Releases: only `.github/workflows/release.yml` builds one, and only when `versionName` in `app/build.gradle.kts` changes on `custom`. Bump `versionName` and `versionCode` together, push to `custom`, and it publishes tag `v<versionName>-custom` with all APKs (an existing tag is never rebuilt). Do not bump the version unless the owner asks for a release. `sync-upstream.yml` only merges and compile-checks; it publishes nothing. Signing comes from the repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`; never commit keystore values. Details: `docs/releasing.md`.
 - `README.md` is for ordinary manga and anime readers, not programmers (download steps, what the app does, reporting problems). Keep developer and maintainer notes in `docs/`.
 - Commit messages use conventional commits with a scope, e.g. `feat(novel): ...`, `fix(browse): ...`.
+
+**Branding:** nothing user-visible may say Animetail (strings in every locale, icons, links, User-Agents, file names). The app is Neon Manga and the repo is `addynoven/NeonManga`. Only these may keep the old name, because changing them breaks compatibility: the application id `com.dark.animetailv2` (it owns users' data), the `animetail://` link scheme and tracker redirect URIs, the signing-key constant `ANIMETAIL_SIGNATURE`, and credits to the upstream project in `README.md`, `NOTICE` and `LICENSE`. The Support page, donation popup and upstream Discord/Patreon links are removed on purpose; do not add them back.

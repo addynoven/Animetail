@@ -277,8 +277,8 @@ class DiscordRPCService : Service() {
 
             val button1Label = if (showButtons && showDownloadButton) DOWNLOAD_BUTTON_LABEL else null
             val button1Url = if (showButtons && showDownloadButton) DOWNLOAD_BUTTON_URL else null
-            val button2Label = if (showButtons && showDiscordButton) DISCORD_BUTTON_LABEL else null
-            val button2Url = if (showButtons && showDiscordButton) DISCORD_BUTTON_URL else null
+            val button2Label = null
+            val button2Url = null
 
             val largeImage = imageUrl
             val smallImage = DiscordScreen.APP.imageUrl
@@ -343,8 +343,8 @@ class DiscordRPCService : Service() {
 
             val button1Label = if (showButtons && showDownloadButton) DOWNLOAD_BUTTON_LABEL else null
             val button1Url = if (showButtons && showDownloadButton) DOWNLOAD_BUTTON_URL else null
-            val button2Label = if (showButtons && showDiscordButton) DISCORD_BUTTON_LABEL else null
-            val button2Url = if (showButtons && showDiscordButton) DISCORD_BUTTON_URL else null
+            val button2Label = null
+            val button2Url = null
 
             val largeImage = imageUrl
             val smallImage = DiscordScreen.APP.imageUrl

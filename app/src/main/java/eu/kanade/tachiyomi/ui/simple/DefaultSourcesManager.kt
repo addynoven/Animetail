@@ -332,7 +332,7 @@ class DefaultSourcesManager(
     companion object {
         const val ASSET = "default-sources.json"
         const val REMOTE_URL =
-            "https://raw.githubusercontent.com/addynoven/Animetail/custom/config/default-sources.json"
+            "https://raw.githubusercontent.com/addynoven/NeonManga/custom/config/default-sources.json"
         private const val MAX_ROUNDS = 6
         private const val MAX_STORE_RETRIES = 3
         private const val INSTALL_TIMEOUT_MS = 180_000L

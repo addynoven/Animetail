@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://github.com/addynoven/Animetail/releases/latest">
+<a href="https://github.com/addynoven/NeonManga/releases/latest">
     <picture>
         <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/icon-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="./.github/assets/icon.png" />
@@ -13,13 +13,13 @@
 **Read manga and novels, watch anime and series, in one Android app.**
 An easy app for your favourite manga, novels and anime. Pick what you like, and it sets everything up for you.
 
-[Download](https://github.com/addynoven/Animetail/releases/latest) · [Report a problem](https://github.com/addynoven/Animetail/issues)
+[Download](https://github.com/addynoven/NeonManga/releases/latest) · [Report a problem](https://github.com/addynoven/NeonManga/issues)
 
 </div>
 
 ## Download
 
-1. Open the **[latest release](https://github.com/addynoven/Animetail/releases/latest)**.
+1. Open the **[latest release](https://github.com/addynoven/NeonManga/releases/latest)**.
 2. Scroll to **Assets** and tap **`app-arm64-v8a-release.apk`**. This is the right one for almost every phone.
 3. Open the downloaded file and tap **Install**. Android may ask you to allow installs from your browser, just allow it.
 
@@ -39,7 +39,7 @@ The app comes with no content of its own. Sources are provided by third parties.
 
 ## Something broken or missing?
 
-[Open an issue](https://github.com/addynoven/Animetail/issues) and tell us what happened and which phone you have. Screenshots help a lot.
+[Open an issue](https://github.com/addynoven/NeonManga/issues) and tell us what happened and which phone you have. Screenshots help a lot.
 
 ## Credits
 

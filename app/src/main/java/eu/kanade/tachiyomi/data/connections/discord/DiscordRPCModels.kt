@@ -17,9 +17,7 @@ const val RICH_PRESENCE_TAG = "discord_rpc"
 const val RICH_PRESENCE_APPLICATION_ID = "1173423931865170070"
 
 const val DOWNLOAD_BUTTON_LABEL = "Download"
-const val DOWNLOAD_BUTTON_URL = "https://github.com/addynoven/Animetail/releases"
-const val DISCORD_BUTTON_LABEL = "Discord"
-const val DISCORD_BUTTON_URL = "https://discord.gg/fvskrQZb9j"
+const val DOWNLOAD_BUTTON_URL = "https://github.com/addynoven/NeonManga/releases"
 
 data class PlayerData(
     val incognitoMode: Boolean = false,

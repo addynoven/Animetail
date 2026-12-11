@@ -37,9 +37,9 @@ class AppUpdateChecker(
 
 val GITHUB_REPO: String by lazy {
     if (isNightlyBuildType) {
-        "addynoven/Animetail"
+        "addynoven/NeonManga"
     } else {
-        "addynoven/Animetail"
+        "addynoven/NeonManga"
     }
 }
 

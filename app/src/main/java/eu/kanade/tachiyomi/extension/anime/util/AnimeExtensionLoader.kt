@@ -535,7 +535,7 @@ internal object AnimeExtensionLoader {
             // KMK -->
             signatureHash = signatures.last(),
             repoName = when {
-                isOfficiallySigned(signatures) -> "Animetail"
+                isOfficiallySigned(signatures) -> "Official"
 
                 else -> repos.firstOrNull { repo ->
                     signatures.all { it == repo.signingKey }

@@ -50,9 +50,9 @@ class MangaBakaApi(
             .header(
                 "User-Agent",
                 buildString {
-                    append("Animetail/v${BuildConfig.VERSION_NAME} ")
+                    append("NeonManga/v${BuildConfig.VERSION_NAME} ")
                     append("(${BuildConfig.APPLICATION_ID} ${BuildConfig.COMMIT_SHA}) ")
-                    append("(Android) (https://github.com/Animetailapp/Animetail)")
+                    append("(Android) (https://github.com/addynoven/NeonManga)")
                 },
             )
             .build()

@@ -114,7 +114,7 @@ class CastDeviceDiscovery(private val context: Context) {
 
     private fun startNsd(scope: CoroutineScope) {
         multicastLock = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)
-            ?.createMulticastLock("animetail_direct_cast")
+            ?.createMulticastLock("neonmanga_direct_cast")
             ?.apply {
                 setReferenceCounted(false)
                 runCatching { acquire() }
