@@ -1,5 +1,8 @@
 package eu.kanade.presentation.entries.components
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.CastConnected
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.surfaceColorAtElevation
@@ -70,6 +73,8 @@ fun EntryToolbar(
     isManga: Boolean,
     modifier: Modifier = Modifier,
     entryId: Long? = null,
+    castConnected: Boolean = false,
+    onClickCast: (() -> Unit)? = null,
 ) {
     val navigator = LocalNavigator.current
     var showMergeDialog by remember { mutableStateOf(false) }
@@ -139,6 +144,15 @@ fun EntryToolbar(
                             ),
                         )
                         return@buildList
+                    }
+                    if (onClickCast != null) {
+                        add(
+                            AppBar.Action(
+                                title = stringResource(TLMR.strings.action_cast),
+                                icon = if (castConnected) Icons.Outlined.CastConnected else Icons.Outlined.Cast,
+                                onClick = onClickCast,
+                            ),
+                        )
                     }
                     if (onClickDownload != null) {
                         add(

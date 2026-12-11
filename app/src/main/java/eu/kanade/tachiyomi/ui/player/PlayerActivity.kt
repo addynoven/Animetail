@@ -787,8 +787,9 @@ class PlayerActivity : BaseActivity() {
         if (player.isExiting) return
         when (property) {
             "time-pos" -> {
-                viewModel.updatePlayBackPos(value.toFloat())
-                viewModel.setChapter(value.toFloat())
+                // A jump mpv made by itself must not reach the chapter skipper either: in the
+                // ending it would play the next episode.
+                if (viewModel.updatePlayBackPos(value.toFloat())) viewModel.setChapter(value.toFloat())
             }
 
             "demuxer-cache-time" -> viewModel.updateReadAhead(value = value)
@@ -1321,10 +1322,12 @@ class PlayerActivity : BaseActivity() {
                         episode.last_second_seen
                     }
                 mpv.command("set", "start", "${resumePosition / 1000F}")
+                viewModel.onVideoStartSet(resumePosition / 1000F)
             }
         } else {
             (position?.div(1000F) ?: mpv.getPropertyInt("time-pos"))?.let {
                 mpv.command("set", "start", "$it")
+                viewModel.onVideoStartSet(it.toFloat())
             }
         }
 
@@ -1724,6 +1727,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     private fun endFile(eofReached: Boolean) {
+        if (eofReached && viewModel.onEndOfFile(viewModel.playbackId)) return
         if (eofReached && playerPreferences.autoplayEnabled().get()) {
             viewModel.changeEpisode(previous = false, autoPlay = true)
         }

@@ -75,6 +75,7 @@ import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.cast.CastBackend
+import eu.kanade.tachiyomi.ui.player.cast.CastControls
 import eu.kanade.tachiyomi.ui.player.cast.CastMiniController
 import eu.kanade.domain.ui.model.AppMode
 import eu.kanade.tachiyomi.ui.simple.SimpleBarItem
@@ -398,8 +399,9 @@ fun HomeScreen() {
                     Column {
                         val isConnected =
                             castManager.castState.collectAsState().value == CastManager.CastState.CONNECTED
+                        val castControls by remember { appGraph.playerPreferences.castControls() }.collectAsState()
                         AnimatedVisibility(
-                            visible = isConnected,
+                            visible = isConnected && castControls == CastControls.MINI_PLAYER,
                             enter = expandVertically(),
                             exit = shrinkVertically(),
                         ) {
