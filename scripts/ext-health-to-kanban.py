@@ -27,7 +27,13 @@ def column_for(r):
 
 def card(r):
     day = (r.get("testedAt") or "")[:10]
-    detail = "ok" if r["health"] == "WORKING" else f'{r.get("failingStage") or "?"}: {(r.get("error") or "").strip()}'
+    if r["health"] == "WORKING":
+        detail = "ok"
+    elif r["health"] == "SLOW":
+        slow = max((st for s in r.get("sources", []) for st in s.get("stages", [])), key=lambda st: st["ms"], default=None)
+        detail = f'slow at {slow["stage"]} ({slow["ms"]} ms)' if slow else "slow"
+    else:
+        detail = f'{r.get("failingStage") or "?"}: {(r.get("error") or "").strip()}'
     detail = re.sub(r"\s+", " ", detail)[:160]
     nsfw = " 🔞" if r.get("nsfw") else ""
     check = "x" if r["health"] == "WORKING" else " "
