@@ -37,6 +37,8 @@ data class RunConfig(
     val reset: Boolean = false,
     /** "install" (install all, keep them), "test" (test what is installed) or "all" (install, then test). */
     val mode: String = "all",
+    /** Package names (novel plugin ids) to handle; empty means no filter. */
+    val only: Set<String> = emptySet(),
 ) {
     companion object {
         val ALL_KINDS = setOf("manga", "anime", "movies", "novels")
@@ -157,8 +159,10 @@ class ExtensionHealthRunner(
     }
 
     /** The first `limit` targets of the kind (0 = all). */
-    private fun limited(list: List<Target>, kind: String): List<Target> =
-        if (config.limit > 0) list.take(config.limit) else list
+    private fun limited(list: List<Target>, kind: String): List<Target> {
+        val chosen = if (config.only.isNotEmpty()) list.filter { it.pkg in config.only } else list
+        return if (config.limit > 0) chosen.take(config.limit) else chosen
+    }
 
     /** Null when the extension is installed (now or before); otherwise why not. Never uninstalls. */
     private suspend fun installOne(t: Target): String? = when (t.kind) {
@@ -179,9 +183,12 @@ class ExtensionHealthRunner(
             } else {
                 val item = (store.catalogsFlow.value.values.filterIsInstance<NovelStoreCatalog.Loaded>().flatMap { it.plugins })
                     .first { it.id == t.pkg }
-                withTimeoutOrNull(INSTALL_TIMEOUT_MS) { store.installPlugin(item) }
-                    ?.fold(onSuccess = { null }, onFailure = { "install: ${it.message}" })
-                    ?: "install timed out"
+                val result = withTimeoutOrNull(INSTALL_TIMEOUT_MS) { store.installPlugin(item) }
+                when {
+                    result == null -> "install timed out"
+                    result.isFailure -> "install: ${result.exceptionOrNull()?.message}"
+                    else -> null
+                }
             }
         }
         else -> {
@@ -210,7 +217,7 @@ class ExtensionHealthRunner(
         phase = "test"
         // What to test: the install phase's records, or everything installed when there are none
         val records = if (installs.isNotEmpty()) installs.toList() else discoverInstalled()
-        val chosen = records.filter { it.kind in config.kinds }
+        val chosen = records.filter { it.kind in config.kinds && (config.only.isEmpty() || it.pkg in config.only) }
         val pending = chosen.filter { r -> results.none { it.kind == r.kind && it.pkg == r.pkg } }
         total = pending.size
         finished = 0

@@ -145,6 +145,10 @@ class LnReaderWebViewRunner(
                     }
                 } catch (e: Exception) {
                     logcat(LogPriority.WARN) { "LnReader bridge failed for $url: ${e.javaClass.simpleName}: ${e.message}" }
+                    if (e.message?.contains("cloudflare", ignoreCase = true) == true) {
+                        // The plugin would only see an empty page; surface the block as the call's error instead
+                        deferred.completeExceptionally(IOException(e.message, e))
+                    }
                     json.encodeToString(
                         BridgeResponse(
                             ok = false,

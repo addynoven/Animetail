@@ -49,6 +49,7 @@ class ExtensionHealthService : Service() {
                 ?.toSet() ?: RunConfig.ALL_KINDS,
             limit = intent?.getIntExtra("limit", 0) ?: 0,
             reset = intent?.getBooleanExtra("reset", false) ?: false,
+            only = intent?.getStringExtra("only")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty(),
             mode = intent?.getStringExtra("mode") ?: "all",
         )
         @Suppress("UNCHECKED_CAST")
