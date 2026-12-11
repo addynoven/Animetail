@@ -1,0 +1,11 @@
+-- Cover colors and aspect ratio cache (manga and anime). Additive only: one new table.
+CREATE TABLE cover_metadata(
+    source_type TEXT NOT NULL,
+    entry_id INTEGER NOT NULL,
+    cover_key TEXT,
+    dominant_color INTEGER,
+    vibrant_color INTEGER,
+    title_text_color INTEGER,
+    ratio REAL,
+    PRIMARY KEY(source_type, entry_id)
+);

@@ -1,0 +1,27 @@
+-- Colors and aspect ratio extracted from cover images, for manga and anime. One small row per library entry.
+-- Not tied to manga(id) with a foreign key because the anime ids live in a different database.
+CREATE TABLE cover_metadata(
+    source_type TEXT NOT NULL,
+    entry_id INTEGER NOT NULL,
+    cover_key TEXT,
+    dominant_color INTEGER,
+    vibrant_color INTEGER,
+    title_text_color INTEGER,
+    ratio REAL,
+    PRIMARY KEY(source_type, entry_id)
+);
+
+getAll:
+SELECT source_type, entry_id, cover_key, dominant_color, vibrant_color, title_text_color, ratio
+FROM cover_metadata;
+
+upsert:
+INSERT OR REPLACE INTO cover_metadata(
+    source_type, entry_id, cover_key, dominant_color, vibrant_color, title_text_color, ratio
+) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+delete:
+DELETE FROM cover_metadata WHERE source_type = :sourceType AND entry_id = :entryId;
+
+deleteAll:
+DELETE FROM cover_metadata;

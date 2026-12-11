@@ -109,6 +109,14 @@ class UiPreferences(
     val themeCoverBasedStyle: Preference<PaletteStyle> =
         preferenceStore.getEnum("pref_theme_cover_based_style_key", PaletteStyle.Vibrant)
 
+    /** Fill the cover colors of library entries while the library is browsed, instead of when an entry is opened. */
+    val preloadLibraryColor: Preference<Boolean> =
+        preferenceStore.getBoolean("pref_preload_library_color_key", true)
+
+    /** Tint library, updates and history tiles with the colors of their covers. */
+    val libraryColored: Preference<Boolean> =
+        preferenceStore.getBoolean("pref_library_colored_key", true)
+
     val usePanoramaCoverMangaInfo: Preference<Boolean> =
         preferenceStore.getBoolean("use_panorama_cover_manga_info", false)
 

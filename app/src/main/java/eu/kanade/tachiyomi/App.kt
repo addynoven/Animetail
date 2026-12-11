@@ -94,6 +94,8 @@ import eu.kanade.tachiyomi.data.coil.AnimeCoverKeyer
 import eu.kanade.tachiyomi.data.coil.AnimeImageFetcher
 import eu.kanade.tachiyomi.data.coil.AnimeKeyer
 import eu.kanade.tachiyomi.data.coil.BufferedSourceFetcher
+import eu.kanade.tachiyomi.data.coil.CoverMetadataExtractor
+import eu.kanade.tachiyomi.data.coil.CoverMetadataStore
 import eu.kanade.tachiyomi.data.coil.CoverRequestInterceptor
 import eu.kanade.tachiyomi.data.coil.ExtensionIconFetcher
 import eu.kanade.tachiyomi.data.coil.ImageDecoder
@@ -299,6 +301,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     @Inject lateinit var animeCoverCache: AnimeCoverCache
 
+    @Inject lateinit var coverMetadataStore: CoverMetadataStore
+
+    @Inject lateinit var coverMetadataExtractor: CoverMetadataExtractor
+
     @Inject lateinit var animeBackgroundCache: AnimeBackgroundCache
 
     @Inject lateinit var networkHelper: NetworkHelper
@@ -348,6 +354,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
         val scope = ProcessLifecycleOwner.get().lifecycleScope
+
+        coverMetadataStore.loadAsync()
 
         // Show notification to disable Incognito Mode when it's enabled
         basePreferences.incognitoMode.changes()
@@ -451,15 +459,21 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 add(ImageDecoder.Factory())
                 // Fetcher.Factory
                 add(BufferedSourceFetcher.Factory())
-                add(MangaCoverFetcher.MangaCoverFactory(callFactoryLazy, coverCache, sourceManager))
-                add(MangaCoverFetcher.MangaFactory(callFactoryLazy, coverCache, sourceManager))
-                add(AnimeImageFetcher.AnimeCoverFactory(callFactoryLazy, animeCoverCache, animeSourceManager))
+                add(MangaCoverFetcher.MangaCoverFactory(callFactoryLazy, coverCache, sourceManager, coverMetadataExtractor))
+                add(MangaCoverFetcher.MangaFactory(callFactoryLazy, coverCache, sourceManager, coverMetadataExtractor))
+                add(AnimeImageFetcher.AnimeCoverFactory(
+                        callFactoryLazy,
+                        animeCoverCache,
+                        animeSourceManager,
+                        coverMetadataExtractor,
+                    ))
                 add(
                     AnimeImageFetcher.AnimeFactory(
                         callFactoryLazy,
                         animeCoverCache,
                         animeBackgroundCache,
                         animeSourceManager,
+                        coverMetadataExtractor,
                     ),
                 )
                 add(ExtensionIconFetcher.ExtensionFactory(context))
