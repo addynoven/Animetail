@@ -80,7 +80,7 @@ jobs:
 
       - name: Build release APKs
         if: steps.ver.outputs.build == 'true' && steps.exists.outputs.skip != 'true'
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease -Penable-updater=true --no-daemon
 
       - name: Publish GitHub release
         if: steps.ver.outputs.build == 'true' && steps.exists.outputs.skip != 'true'

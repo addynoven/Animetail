@@ -188,19 +188,9 @@ fun AboutScreen() {
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     LinkIcon(
-                        label = stringResource(MR.strings.website),
-                        icon = MaterialSymbols.Rounded.Public,
-                        url = "https://akiled.org",
-                    )
-                    LinkIcon(
-                        label = "Discord",
-                        icon = SimpleIcons.Discord,
-                        url = Constants.URL_DISCORD,
-                    )
-                    LinkIcon(
                         label = "GitHub",
                         icon = SimpleIcons.Github,
-                        url = "https://github.com/Animetailapp/Animetail",
+                        url = "https://github.com/addynoven/Animetail",
                     )
                 }
             }

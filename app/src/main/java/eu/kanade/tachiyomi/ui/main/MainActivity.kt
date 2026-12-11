@@ -464,7 +464,6 @@ class MainActivity : BaseActivity() {
                     CheckForUpdates()
                 }
                 ShowOnboarding()
-                ShowDonationCampaign()
             }
 
             val didMigrate by didMigration.collectAsState()
