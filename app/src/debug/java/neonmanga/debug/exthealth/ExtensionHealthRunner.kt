@@ -352,9 +352,13 @@ class ExtensionHealthRunner(
         val item: SManga = popular.first()
         t.stage("search") { source.getSearchManga(1, searchWord(item.title), source.getFilterList()) }
             ?: return t.finish(source.name, source.lang)
-        t.stage("details") { source.getMangaDetails(item) } ?: return t.finish(source.name, source.lang)
+        // Same entry point the app uses (MangaViewModel): details and chapters in one getMangaUpdate call, because
+        // extensions built against the newer lib implement only that and leave the parse methods unimplemented.
+        val update = t.stage("details") {
+            source.getMangaUpdate(item, emptyList(), fetchDetails = true, fetchChapters = true)
+        } ?: return t.finish(source.name, source.lang)
         val chapters = t.stage("chapters") {
-            source.getChapterList(item).also { check(it.isNotEmpty()) { "no chapters" } }
+            update.chapters.also { check(it.isNotEmpty()) { "no chapters" } }
         } ?: return t.finish(source.name, source.lang)
         val chapter = chapters.first()
         if (source is NovelSource) {

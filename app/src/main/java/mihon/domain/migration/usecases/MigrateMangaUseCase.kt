@@ -51,7 +51,12 @@ class MigrateMangaUseCase(
 
         try {
             val chapters = try {
-                targetSource.getChapterList(target.toSManga())
+                targetSource.getMangaUpdate(
+                    target.toSManga(),
+                    emptyList(),
+                    fetchDetails = false,
+                    fetchChapters = true,
+                ).chapters
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 logcat(LogPriority.ERROR, e)
