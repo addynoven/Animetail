@@ -1,24 +1,13 @@
 package eu.kanade.presentation.theme
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.palette.graphics.Palette
-import coil3.imageLoader
-import coil3.request.ImageRequest
-import coil3.request.SuccessResult
-import coil3.toBitmap
-import eu.kanade.presentation.theme.colorscheme.CustomCompatColorScheme
+import eu.kanade.tachiyomi.data.coil.CoverSeedLoader
 import mihon.app.di.appGraph
+import tachiyomi.domain.cover.model.CoverEntryType
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
 
@@ -27,7 +16,13 @@ fun CoverBasedTheme(
     anime: Anime,
     content: @Composable () -> Unit,
 ) {
-    CoverBasedThemeImpl(coverData = anime, thumbnailUrl = anime.thumbnailUrl, content = content)
+    CoverBasedThemeImpl(
+        type = CoverEntryType.ANIME,
+        entryId = anime.id,
+        coverData = anime,
+        hasCover = anime.thumbnailUrl != null,
+        content = content,
+    )
 }
 
 @Composable
@@ -35,73 +30,38 @@ fun CoverBasedTheme(
     manga: Manga,
     content: @Composable () -> Unit,
 ) {
-    CoverBasedThemeImpl(coverData = manga, thumbnailUrl = manga.thumbnailUrl, content = content)
+    CoverBasedThemeImpl(
+        type = CoverEntryType.MANGA,
+        entryId = manga.id,
+        coverData = manga,
+        hasCover = manga.thumbnailUrl != null,
+        content = content,
+    )
 }
 
+/**
+ * The seed is read synchronously from the cover color cache, so an entry whose cover was seen before is themed
+ * from the first frame. A cover that is not cached yet is analysed once and the theme then fades in.
+ */
 @Composable
 private fun CoverBasedThemeImpl(
+    type: CoverEntryType,
+    entryId: Long,
     coverData: Any,
-    thumbnailUrl: String?,
+    hasCover: Boolean,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val uiPreferences = remember(context) { context.appGraph.uiPreferences }
-    val enabled = uiPreferences.themeCoverBased.get()
+    val graph = remember(context) { context.appGraph }
+    val enabled = graph.uiPreferences.themeCoverBased.get()
 
-    if (!enabled) {
-        content()
-        return
-    }
+    val seed = if (enabled) graph.coverMetadataStore.getVibrantColor(type, entryId) else null
 
-    val isDark = isSystemInDarkTheme()
-    val isAmoled = uiPreferences.themeDarkAmoled.get()
-    val style = uiPreferences.themeCoverBasedStyle.get()
-
-    var coverColorScheme by remember { mutableStateOf<ColorScheme?>(null) }
-
-    LaunchedEffect(coverData, thumbnailUrl, style, isDark, isAmoled) {
-        thumbnailUrl ?: return@LaunchedEffect
-        try {
-            val request = ImageRequest.Builder(context)
-                .data(coverData)
-                .build()
-            val result = context.imageLoader.execute(request)
-            if (result is SuccessResult) {
-                val bitmap = result.image.toBitmap().copy(Bitmap.Config.ARGB_8888, false)
-                val palette = Palette.from(bitmap).generate()
-                val dominantColor = palette.getDominantColor(
-                    palette.getVibrantColor(
-                        palette.getMutedColor(0xFF6200EE.toInt()),
-                    ),
-                )
-                coverColorScheme = CustomCompatColorScheme.generateColorSchemeFromSeed(
-                    seed = Color(dominantColor),
-                    dark = isDark,
-                    style = style,
-                ).let { scheme ->
-                    if (isAmoled && isDark) {
-                        scheme.copy(
-                            background = Color.Black,
-                            surface = Color.Black,
-                            surfaceVariant = Color.Black,
-                        )
-                    } else {
-                        scheme
-                    }
-                }
-            }
-        } catch (_: Exception) {
-            // Fallback: use current theme
+    if (enabled && hasCover && seed == null) {
+        LaunchedEffect(type, entryId) {
+            CoverSeedLoader.ensureColors(context, graph.coverMetadataStore, type, entryId, coverData)
         }
     }
 
-    val colorScheme = coverColorScheme
-    if (colorScheme != null) {
-        MaterialExpressiveTheme(
-            colorScheme = colorScheme,
-            content = content,
-        )
-    } else {
-        content()
-    }
+    CoverSeedTheme(seedColor = seed?.let { Color(it) }, content = content)
 }

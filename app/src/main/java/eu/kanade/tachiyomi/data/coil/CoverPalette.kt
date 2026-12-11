@@ -33,7 +33,12 @@ object CoverPalette {
         return fromBitmap(bitmap, options.outWidth, options.outHeight)
     }
 
-    private fun fromBitmap(bitmap: Bitmap, width: Int, height: Int): Result {
+    /** For a bitmap that was already decoded elsewhere (its size says nothing about the cover ratio). */
+    fun fromDecodedBitmap(bitmap: Bitmap, recycle: Boolean = true): Result {
+        return fromBitmap(bitmap, -1, -1, recycle)
+    }
+
+    private fun fromBitmap(bitmap: Bitmap, width: Int, height: Int, recycle: Boolean = true): Result {
         try {
             val palette = Palette.from(bitmap).generate()
             val dominant = palette.dominantSwatch
@@ -44,7 +49,7 @@ object CoverPalette {
                 ratio = ratioOf(width, height),
             )
         } finally {
-            bitmap.recycle()
+            if (recycle) bitmap.recycle()
         }
     }
 
