@@ -16,7 +16,7 @@ TREE="${MAC_BUILD_TREE:-$HOME/dev/NeonManga}"
 LOCK="/tmp/mac-gradle.lock.d"
 MIN_AVAIL_MB=3500
 KILL_AVAIL_MB=1200
-export JAVA_HOME="${SAFE_JAVA_HOME:-$HOME/dev/jbr/Contents/Home}"   # JetBrains JBR 25: the JDK this project compiles with
+export JAVA_HOME="${SAFE_JAVA_HOME:-$HOME/dev/jbrsdk/Contents/Home}"   # JetBrains JBR SDK 25 (has jlink; the vanilla JBR does not): the JDK this project compiles with
 export ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 
