@@ -3,7 +3,7 @@ package eu.kanade.presentation.more.settings.screen.player.custombutton
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import animetail.feature.mpvfiles.MpvConfig
+import neonmanga.feature.mpvfiles.MpvConfig
 import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap

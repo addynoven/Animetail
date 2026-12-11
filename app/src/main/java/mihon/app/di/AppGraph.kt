@@ -1,7 +1,7 @@
 package mihon.app.di
 
 import android.content.Context
-import animetail.feature.mpvfiles.MpvConfig
+import neonmanga.feature.mpvfiles.MpvConfig
 import aniyomi.core.common.torrent.TorrentPreferences
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils

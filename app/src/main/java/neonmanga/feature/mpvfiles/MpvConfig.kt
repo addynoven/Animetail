@@ -1,4 +1,4 @@
-package animetail.feature.mpvfiles
+package neonmanga.feature.mpvfiles
 
 import android.content.Context
 import android.system.Os

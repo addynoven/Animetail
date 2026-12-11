@@ -212,9 +212,9 @@ object DiscordRpcManager {
             Log.i(TAG, "init: already initialized, skipping")
             return
         }
-        Log.i(TAG, "init: loading native library 'animetail_discord'")
+        Log.i(TAG, "init: loading native library 'neonmanga_discord'")
         try {
-            System.loadLibrary("animetail_discord")
+            System.loadLibrary("neonmanga_discord")
             Log.i(TAG, "init: native library loaded successfully")
         } catch (e: UnsatisfiedLinkError) {
             Log.e(TAG, "init: Failed to load native library", e)
