@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch
 
+import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -10,6 +11,7 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import eu.kanade.tachiyomi.ui.browse.bulk.AnimeBulkFavorite
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -24,6 +26,7 @@ class GlobalAnimeSearchViewModel(
     networkToLocalAnime: NetworkToLocalAnime,
     getAnime: GetAnime,
     preferences: SourcePreferences,
+    bulkFavorite: AnimeBulkFavorite,
 ) : AnimeSearchViewModel(
     initialState = State(searchQuery = initialQuery),
     sourcePreferences = sourcePreferences,
@@ -33,6 +36,9 @@ class GlobalAnimeSearchViewModel(
     getAnime = getAnime,
     preferences = preferences,
 ) {
+
+    /** Selection and bulk "add to library" across the results of every source. */
+    val bulk = bulkFavorite.create(viewModelScope)
 
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey

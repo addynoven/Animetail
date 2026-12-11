@@ -25,15 +25,16 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.core.preference.asState
+import eu.kanade.domain.entries.anime.interactor.AddAnimeToLibrary
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.toDomainAnime
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.anime.interactor.GetExhSavedSearch
 import eu.kanade.domain.source.anime.interactor.InsertSavedSearch
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.domain.track.anime.interactor.AddAnimeTracks
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
+import eu.kanade.tachiyomi.ui.browse.bulk.AnimeBulkFavorite
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.FilterList
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
@@ -73,7 +74,6 @@ import tachiyomi.domain.entries.anime.interactor.GetDuplicateLibraryAnime
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.toAnimeUpdate
-import tachiyomi.domain.items.episode.interactor.SetAnimeDefaultEpisodeFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
@@ -104,11 +104,11 @@ class BrowseAnimeSourceViewModel(
     private val getDuplicateAnimelibAnime: GetDuplicateLibraryAnime,
     private val getCategories: GetAnimeCategories,
     private val setAnimeCategories: SetAnimeCategories,
-    private val setAnimeDefaultEpisodeFlags: SetAnimeDefaultEpisodeFlags,
     private val getAnime: GetAnime,
     private val networkToLocalAnime: NetworkToLocalAnime,
     private val updateAnime: UpdateAnime,
-    private val addTracks: AddAnimeTracks,
+    private val addAnimeToLibrary: AddAnimeToLibrary,
+    bulkFavorite: AnimeBulkFavorite,
     getIncognitoState: GetAnimeIncognitoState,
     // SY -->
     uiPreferences: UiPreferences,
@@ -133,6 +133,9 @@ class BrowseAnimeSourceViewModel(
             savedSearch: Long? = null,
         ): BrowseAnimeSourceViewModel
     }
+
+    /** Selection and bulk "add to library" of this screen. */
+    val bulk = bulkFavorite.create(viewModelScope)
 
     var displayMode by sourcePreferences.sourceDisplayMode.asState(viewModelScope)
 
@@ -380,8 +383,9 @@ class BrowseAnimeSourceViewModel(
                 new = new.removeCovers(coverCache)
                 new = new.removeBackgrounds(backgroundCache)
             } else {
-                setAnimeDefaultEpisodeFlags.await(anime)
-                addTracks.bindEnhancedTrackers(anime, source)
+                // Flags, trackers, favorite and the first episode fetch: the same path the bulk add uses
+                addAnimeToLibrary.await(anime)
+                return@launch
             }
 
             updateAnime.await(new.toAnimeUpdate())
@@ -471,64 +475,6 @@ class BrowseAnimeSourceViewModel(
         state.update { it.copy(toolbarQuery = query) }
     }
 
-    fun toggleSelectionMode(newMode: Boolean? = null) {
-        state.update {
-            val mode = newMode ?: !it.selectionMode
-            it.copy(
-                selectionMode = mode,
-                selection = if (mode) it.selection else emptySet(),
-            )
-        }
-    }
-
-    fun toggleSelection(animeId: Long) {
-        state.update {
-            val next = if (animeId in it.selection) it.selection - animeId else it.selection + animeId
-            it.copy(selection = next, selectionMode = next.isNotEmpty() || it.selectionMode)
-        }
-    }
-
-    fun selectAll(ids: List<Long>) {
-        state.update { it.copy(selection = it.selection + ids, selectionMode = true) }
-    }
-
-    fun reverseSelection(ids: List<Long>) {
-        state.update {
-            val next = ids.filterNot { id -> id in it.selection }.toSet()
-            it.copy(selection = next)
-        }
-    }
-
-    fun bulkAddToLibrary(loadedAnime: List<Anime>) {
-        val selectedIds = state.value.selection
-        if (selectedIds.isEmpty()) return
-        val targets = loadedAnime.filter { it.id in selectedIds && !it.favorite }
-        state.update { it.copy(isBulkRunning = true) }
-        viewModelScope.launchIO {
-            try {
-                val categories = getCategories()
-                val defaultCategoryId = libraryPreferences.defaultAnimeCategory.get()
-                val defaultCategory = categories.find { it.id == defaultCategoryId.toLong() }
-                targets.forEach { anime ->
-                    if (defaultCategory != null) {
-                        moveAnimeToCategories(anime, defaultCategory)
-                    } else {
-                        moveAnimeToCategories(anime)
-                    }
-                    setAnimeDefaultEpisodeFlags.await(anime)
-                    addTracks.bindEnhancedTrackers(anime, source)
-                    val updated = anime.copy(
-                        favorite = true,
-                        dateAdded = Instant.now().toEpochMilli(),
-                    )
-                    updateAnime.await(updated.toAnimeUpdate())
-                }
-            } finally {
-                state.update { it.copy(isBulkRunning = false, selectionMode = false, selection = emptySet()) }
-            }
-        }
-    }
-
     sealed class Listing(open val query: String?, open val filters: FilterList) {
         data object Popular : Listing(
             query = GetRemoteAnime.QUERY_POPULAR,
@@ -586,9 +532,6 @@ class BrowseAnimeSourceViewModel(
         val savedSearches: ImmutableList<EXHSavedSearch> = persistentListOf(),
         val filterable: Boolean = true,
         // SY <--
-        val selectionMode: Boolean = false,
-        val selection: Set<Long> = emptySet(),
-        val isBulkRunning: Boolean = false,
     ) {
         val isUserQuery get() = listing is Listing.Search && !listing.query.isNullOrEmpty()
     }

@@ -7,3 +7,11 @@ Neko (https://github.com/nekomangaorg/Neko), Apache License 2.0
   Also adapted for the Simple manga screens (layout and MangaDex queries, rewritten on this app's data):
   eu/kanade/tachiyomi/ui/simple/neko/ (Library, Browse, Feed, MangaDex client and models) and
   eu/kanade/presentation/entries/manga/components/NekoMangaHeader.kt (title page header).
+
+Komikku (https://github.com/komikku-app/komikku), Apache License 2.0
+  Used as the model for bulk favoriting: walking the selection in order and stopping on an entry whose name is
+  already in the library, with the choices Allow it, Skip it, Show entry, Allow all, Skip all and Cancel
+  (domain/src/main/java/tachiyomi/domain/entries/BulkDuplicateResolver.kt,
+  eu/kanade/tachiyomi/ui/browse/bulk/BulkFavoriteController.kt and
+  eu/kanade/presentation/components/BulkDuplicateDialog.kt, rewritten on this app's data).
+  The Komikku name, logo, icons and translation strings are not used.

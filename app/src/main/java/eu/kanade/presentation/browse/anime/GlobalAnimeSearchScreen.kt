@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.browse.GlobalSearchErrorResultItem
 import eu.kanade.presentation.browse.GlobalSearchLoadingResultItem
 import eu.kanade.presentation.browse.GlobalSearchResultItem
+import eu.kanade.presentation.components.BulkSelectionToolbar
+import eu.kanade.tachiyomi.ui.browse.bulk.BulkFavoriteState
 import eu.kanade.presentation.browse.anime.components.GlobalAnimeSearchCardRow
 import eu.kanade.presentation.browse.anime.components.GlobalAnimeSearchToolbar
 import eu.kanade.tachiyomi.animesource.AnimeSource
@@ -30,9 +32,20 @@ fun GlobalAnimeSearchScreen(
     onClickSource: (AnimeSource) -> Unit,
     onClickItem: (Anime) -> Unit,
     onLongClickItem: (Anime) -> Unit,
+    bulkState: BulkFavoriteState<Anime> = BulkFavoriteState(),
+    onClearSelection: () -> Unit = {},
+    onAddSelection: () -> Unit = {},
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
+            if (bulkState.selectionMode) {
+                BulkSelectionToolbar(
+                    selectedCount = bulkState.selection.size,
+                    isRunning = bulkState.isRunning,
+                    onClickClearSelection = onClearSelection,
+                    onChangeCategoryClick = onAddSelection,
+                )
+            } else {
             GlobalAnimeSearchToolbar(
                 searchQuery = state.searchQuery,
                 progress = state.progress,
@@ -46,6 +59,7 @@ fun GlobalAnimeSearchScreen(
                 onToggleResults = onToggleResults,
                 scrollBehavior = scrollBehavior,
             )
+            }
         },
     ) { paddingValues ->
         GlobalSearchContent(
@@ -55,6 +69,7 @@ fun GlobalAnimeSearchScreen(
             onClickSource = onClickSource,
             onClickItem = onClickItem,
             onLongClickItem = onLongClickItem,
+            selection = bulkState.selection.mapTo(HashSet()) { it.id },
         )
     }
 }
@@ -68,6 +83,7 @@ internal fun GlobalSearchContent(
     onClickItem: (Anime) -> Unit,
     onLongClickItem: (Anime) -> Unit,
     fromSourceId: Long? = null,
+    selection: Set<Long> = emptySet(),
 ) {
     LazyColumn(
         contentPadding = contentPadding,
@@ -93,6 +109,7 @@ internal fun GlobalSearchContent(
                                 getAnime = getAnime,
                                 onClick = onClickItem,
                                 onLongClick = onLongClickItem,
+                                selection = selection,
                             )
                         }
 
