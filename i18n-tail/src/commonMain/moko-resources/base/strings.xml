@@ -558,6 +558,9 @@
     <string name="neko_group_by">Group by</string>
     <string name="neko_group_none">No grouping</string>
     <string name="neko_group_category">Category</string>
+    <string name="neko_type_all">All</string>
+    <string name="neko_type_manga">Manga</string>
+    <string name="neko_type_anime">Anime</string>
     <string name="neko_filter_not_started">Not started</string>
     <string name="neko_filter_in_progress">In progress</string>
     <string name="neko_filter_unread">Unread</string>

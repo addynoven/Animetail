@@ -40,6 +40,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import androidx.compose.material3.FilterChip
+import eu.kanade.tachiyomi.ui.history.anime.animeHistoryTab
+import eu.kanade.tachiyomi.ui.updates.anime.animeUpdatesTab
 import eu.kanade.tachiyomi.ui.history.manga.MangaHistoryViewModel
 import eu.kanade.tachiyomi.ui.history.manga.mangaHistoryTab
 import eu.kanade.tachiyomi.ui.updates.manga.mangaUpdatesTab
@@ -59,6 +62,12 @@ fun NekoFeedTab() {
     val historyState by historyViewModel.state.collectAsStateWithLifecycle()
     var page by rememberSaveable { mutableStateOf(NekoFeedPage.SUMMARY) }
     val snackbar = remember { SnackbarHostState() }
+    val modePreferences = remember { context.appGraph.modePreferences }
+    val visibility by remember { modePreferences.visibilityFlow() }
+        .collectAsState(initial = remember { modePreferences.visibility() })
+    val showAnime = visibility.anime
+    var animeChosen by rememberSaveable { mutableStateOf(false) }
+    val anime = animeChosen && showAnime
 
     Box(
         modifier = Modifier
@@ -76,8 +85,35 @@ fun NekoFeedTab() {
                 val padding = PaddingValues(bottom = 72.dp)
                 when (page) {
                     NekoFeedPage.SUMMARY -> NekoFeedSummary(historyState.searchQuery.orEmpty())
-                    NekoFeedPage.HISTORY -> mangaHistoryTab(context, fromMore = false).content(padding, snackbar)
-                    NekoFeedPage.UPDATES -> mangaUpdatesTab(context, fromMore = false).content(padding, snackbar)
+                    else -> Column(Modifier.fillMaxSize()) {
+                        // History and updates of anime come from their own screens, behind a small switch
+                        if (showAnime) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                FilterChip(
+                                    selected = !anime,
+                                    onClick = { animeChosen = false },
+                                    label = { Text(stringResource(TLMR.strings.neko_type_manga)) },
+                                )
+                                FilterChip(
+                                    selected = anime,
+                                    onClick = { animeChosen = true },
+                                    label = { Text(stringResource(TLMR.strings.neko_type_anime)) },
+                                )
+                            }
+                        }
+                        Box(Modifier.weight(1f)) {
+                            val tab = when {
+                                page == NekoFeedPage.HISTORY && anime -> animeHistoryTab(context, fromMore = false)
+                                page == NekoFeedPage.HISTORY -> mangaHistoryTab(context, fromMore = false)
+                                anime -> animeUpdatesTab(context, fromMore = false)
+                                else -> mangaUpdatesTab(context, fromMore = false)
+                            }
+                            tab.content(padding, snackbar)
+                        }
+                    }
                 }
             }
         }

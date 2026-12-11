@@ -60,6 +60,8 @@ class DefaultSourcesManager(
         val installing: List<String> = emptyList(),
         /** A plain sentence when the last attempt could not finish (stores unreachable, install failed). */
         val error: String? = null,
+        /** Counts sources marked dead, so a screen showing the active source picks the next one. */
+        val deadCount: Int = 0,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -126,7 +128,10 @@ class DefaultSourcesManager(
         val wasDead = health.isDead(entryId)
         if (ok) health.success(entryId) else health.failure(entryId)
         saveHealth()
-        if (!wasDead && health.isDead(entryId)) ensureAsync()
+        if (!wasDead && health.isDead(entryId)) {
+            _status.update { it.copy(deadCount = it.deadCount + 1) }
+            ensureAsync()
+        }
     }
 
     /** Forget the dead marks and check everything again. Behind the Retry button. */
