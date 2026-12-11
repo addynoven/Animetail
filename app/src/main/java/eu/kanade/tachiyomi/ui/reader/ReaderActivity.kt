@@ -150,6 +150,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.cover.model.CoverEntryType
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.tail.TLMR
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -160,6 +161,19 @@ import kotlin.time.Duration.Companion.seconds
 class ReaderActivity : BaseActivity() {
 
     private val graph: AppGraph by lazy { metroGraph() }
+
+    /**
+     * Seed of the cover theme for this manga, or null when the setting is off or its cover has not been analysed.
+     * Read from the cover color cache, so it is available from the first frame, and it is snapshot state, so the
+     * reader fades into it when the color arrives later.
+     */
+    val coverSeedColor: Color?
+        get() {
+            if (!graph.uiPreferences.themeCoverBased.get()) return null
+            val mangaId = viewModel.manga?.id ?: intent.getLongExtra("manga", -1L)
+            if (mangaId == -1L) return null
+            return graph.coverMetadataStore.getVibrantColor(CoverEntryType.MANGA, mangaId)?.let { Color(it) }
+        }
 
     companion object {
         fun newIntent(
@@ -244,7 +258,7 @@ class ReaderActivity : BaseActivity() {
             }
         }
 
-        setComposeContent {
+        setComposeContent(seedColor = { coverSeedColor }) {
             val state by viewModel.state.collectAsState()
             val general by settingsViewModel.general.collectAsState()
             val showPageNumber by readerPreferences.showPageNumber.collectAsState()

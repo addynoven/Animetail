@@ -15,3 +15,12 @@ Komikku (https://github.com/komikku-app/komikku), Apache License 2.0
   eu/kanade/tachiyomi/ui/browse/bulk/BulkFavoriteController.kt and
   eu/kanade/presentation/components/BulkDuplicateDialog.kt, rewritten on this app's data).
   The Komikku name, logo, icons and translation strings are not used.
+  The cover color pipeline is adapted from Komikku's MangaCoverMetadata and
+  Palette.getBestColor() (original authors Jays2Kings and cuong-tran):
+  eu/kanade/tachiyomi/data/coil/CoverPalette.kt (color selection),
+  CoverMetadataStore.kt and CoverMetadataExtractor.kt (cache and extraction hook).
+  Colors are kept in a database table here instead of a preference string.
+  The cover-seeded animated theme (eu/kanade/presentation/theme/CoverSeedTheme.kt),
+  the colored cover placeholders (eu/kanade/presentation/entries/components/ItemCover.kt)
+  and the cover color in the reader follow the same idea. The Komikku name, logo and
+  icons are not used.

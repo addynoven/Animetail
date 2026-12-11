@@ -20,11 +20,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionContext
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.inputmethod.EditorInfoCompat
 import dev.zacsweers.metrox.viewmodel.LocalMetroViewModelFactory
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.presentation.theme.CoverSeedTheme
 import eu.kanade.presentation.theme.TachiyomiTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
@@ -33,16 +35,25 @@ import mihon.app.di.appGraph
 
 inline fun ComponentActivity.setComposeContent(
     parent: CompositionContext? = null,
+    noinline seedColor: (@Composable () -> Color?)? = null,
     crossinline content: @Composable () -> Unit,
 ) {
     setContent(parent) {
         TachiyomiTheme {
-            CompositionLocalProvider(
-                LocalTextStyle provides MaterialTheme.typography.bodySmall,
-                LocalContentColor provides MaterialTheme.colorScheme.onBackground,
-                LocalMetroViewModelFactory provides appGraph.viewModelFactory,
-            ) {
-                content()
+            val body: @Composable () -> Unit = {
+                CompositionLocalProvider(
+                    LocalTextStyle provides MaterialTheme.typography.bodySmall,
+                    LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                    LocalMetroViewModelFactory provides appGraph.viewModelFactory,
+                ) {
+                    content()
+                }
+            }
+            if (seedColor == null) {
+                body()
+            } else {
+                // The cover color of the open entry themes the whole screen (the reader), with a cross-fade
+                CoverSeedTheme(seedColor = seedColor(), content = body)
             }
         }
     }

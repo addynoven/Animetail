@@ -333,6 +333,7 @@ interface AppGraph : ViewModelGraph {
     val mangaDownloadCache: MangaDownloadCache
     val animeDownloadCache: AnimeDownloadCache
     val mangaCoverCache: MangaCoverCache
+    val coverMetadataStore: eu.kanade.tachiyomi.data.coil.CoverMetadataStore
     val animeCoverCache: AnimeCoverCache
     val animeBackgroundCache: AnimeBackgroundCache
 

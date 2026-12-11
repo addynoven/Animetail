@@ -28,6 +28,7 @@ import okio.buffer
 import okio.sink
 import okio.source
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.cover.model.CoverEntryType
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaCover
 import tachiyomi.domain.source.manga.service.MangaSourceManager
@@ -54,17 +55,31 @@ class MangaCoverFetcher(
     private val getSource: suspend () -> HttpSource?,
     private val callFactoryLazy: Lazy<Call.Factory>,
     private val imageLoader: ImageLoader,
+    private val coverTarget: CoverTarget? = null,
+    private val metadataExtractor: CoverMetadataExtractor? = null,
 ) : Fetcher {
 
     private val diskCacheKey: String
         get() = diskCacheKeyLazy.value
 
     override suspend fun fetch(): FetchResult {
+        val result = fetchCover()
+        if (usedFallback) return result
+        return metadataExtractor?.onFetched(coverTarget, coverKey, result) ?: result
+    }
+
+    /** Identifies the image the colors are computed from, so a changed cover is analysed again. */
+    private var coverKey: String? = url
+
+    private var usedFallback = false
+
+    private suspend fun fetchCover(): FetchResult {
         // Use custom cover if exists, which only library manga can have
         val useCustomCover = options.extras.getOrDefault(USE_CUSTOM_COVER_KEY)
         if (useCustomCover && isLibraryManga) {
             val customCoverFile = customCoverFileLazy.value
             if (customCoverFile.exists()) {
+                coverKey = "custom:${customCoverFile.lastModified()}"
                 return fileLoader(customCoverFile)
             }
         }
@@ -109,6 +124,7 @@ class MangaCoverFetcher(
     }
 
     private fun emptyImageLoader(): FetchResult {
+        usedFallback = true
         val fallbackFile = File(options.context.cacheDir, "image_fallbacks/empty_cover.png").apply {
             parentFile?.mkdirs()
             if (!exists()) {
@@ -317,6 +333,7 @@ class MangaCoverFetcher(
         private val callFactoryLazy: Lazy<Call.Factory>,
         private val coverCache: MangaCoverCache,
         private val sourceManager: MangaSourceManager,
+        private val metadataExtractor: CoverMetadataExtractor? = null,
     ) : Fetcher.Factory<Manga> {
 
         override fun create(data: Manga, options: Options, imageLoader: ImageLoader): Fetcher {
@@ -330,6 +347,8 @@ class MangaCoverFetcher(
                 getSource = { sourceManager.get(data.source) as? HttpSource },
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
+                coverTarget = CoverTarget(CoverEntryType.MANGA, data.id, data.favorite),
+                metadataExtractor = metadataExtractor,
             )
         }
     }
@@ -338,6 +357,7 @@ class MangaCoverFetcher(
         private val callFactoryLazy: Lazy<Call.Factory>,
         private val coverCache: MangaCoverCache,
         private val sourceManager: MangaSourceManager,
+        private val metadataExtractor: CoverMetadataExtractor? = null,
     ) : Fetcher.Factory<MangaCover> {
 
         override fun create(data: MangaCover, options: Options, imageLoader: ImageLoader): Fetcher {
@@ -351,6 +371,8 @@ class MangaCoverFetcher(
                 getSource = { sourceManager.get(data.sourceId) as? HttpSource },
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
+                coverTarget = CoverTarget(CoverEntryType.MANGA, data.mangaId, data.isMangaFavorite),
+                metadataExtractor = metadataExtractor,
             )
         }
     }

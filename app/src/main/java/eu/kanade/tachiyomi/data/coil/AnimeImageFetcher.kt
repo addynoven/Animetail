@@ -29,6 +29,7 @@ import okio.buffer
 import okio.sink
 import okio.source
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.cover.model.CoverEntryType
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeCover
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -55,17 +56,31 @@ class AnimeImageFetcher(
     private val sourceLazy: Lazy<AnimeHttpSource?>,
     private val callFactoryLazy: Lazy<Call.Factory>,
     private val imageLoader: ImageLoader,
+    private val coverTarget: CoverTarget? = null,
+    private val metadataExtractor: CoverMetadataExtractor? = null,
 ) : Fetcher {
 
     private val diskCacheKey: String
         get() = diskCacheKeyLazy.value
 
     override suspend fun fetch(): FetchResult {
+        val result = fetchCover()
+        if (usedFallback) return result
+        return metadataExtractor?.onFetched(coverTarget, coverKey, result) ?: result
+    }
+
+    /** Identifies the image the colors are computed from, so a changed cover is analysed again. */
+    private var coverKey: String? = url
+
+    private var usedFallback = false
+
+    private suspend fun fetchCover(): FetchResult {
         // Use custom cover if exists
         val useCustomCover = options.extras.getOrDefault(USE_CUSTOM_COVER_KEY)
         if (useCustomCover && (options.useBackground || isLibraryAnime)) {
             val customCoverFile = customCoverFileLazy.value
             if (customCoverFile.exists()) {
+                coverKey = "custom:${customCoverFile.lastModified()}"
                 return fileLoader(customCoverFile)
             }
         }
@@ -116,6 +131,7 @@ class AnimeImageFetcher(
     }
 
     private fun emptyImageLoader(): FetchResult {
+        usedFallback = true
         val fallbackFile = File(options.context.cacheDir, "image_fallbacks/empty_cover.png").apply {
             parentFile?.mkdirs()
             if (!exists()) {
@@ -324,6 +340,7 @@ class AnimeImageFetcher(
         private val coverCache: AnimeCoverCache,
         private val backgroundCache: AnimeBackgroundCache,
         private val sourceManager: AnimeSourceManager,
+        private val metadataExtractor: CoverMetadataExtractor? = null,
     ) : Fetcher.Factory<Anime> {
 
         override fun create(data: Anime, options: Options, imageLoader: ImageLoader): Fetcher {
@@ -352,6 +369,9 @@ class AnimeImageFetcher(
                 sourceLazy = lazy { sourceManager.get(data.source) as? AnimeHttpSource },
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
+                // Background (fanart) images are not covers
+                coverTarget = CoverTarget(CoverEntryType.ANIME, data.id, data.favorite).takeUnless { isBackground },
+                metadataExtractor = metadataExtractor,
             )
         }
     }
@@ -360,6 +380,7 @@ class AnimeImageFetcher(
         private val callFactoryLazy: Lazy<Call.Factory>,
         private val coverCache: AnimeCoverCache,
         private val sourceManager: AnimeSourceManager,
+        private val metadataExtractor: CoverMetadataExtractor? = null,
     ) : Fetcher.Factory<AnimeCover> {
 
         override fun create(data: AnimeCover, options: Options, imageLoader: ImageLoader): Fetcher {
@@ -373,6 +394,8 @@ class AnimeImageFetcher(
                 sourceLazy = lazy { sourceManager.get(data.sourceId) as? AnimeHttpSource },
                 callFactoryLazy = callFactoryLazy,
                 imageLoader = imageLoader,
+                coverTarget = CoverTarget(CoverEntryType.ANIME, data.animeId, data.isAnimeFavorite),
+                metadataExtractor = metadataExtractor,
             )
         }
     }
