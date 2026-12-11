@@ -17,6 +17,7 @@ LOCK="/tmp/mac-gradle.lock.d"
 MIN_AVAIL_MB=3500
 KILL_AVAIL_MB=1200
 export JAVA_HOME="${SAFE_JAVA_HOME:-$HOME/dev/jbrsdk/Contents/Home}"   # JetBrains JBR SDK 25 (has jlink; the vanilla JBR does not): the JDK this project compiles with
+[ -x "$JAVA_HOME/bin/jlink" ] || export JAVA_HOME="/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"   # fallback when the JBR SDK is missing (project toolchain is Java 21)
 export ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 

@@ -10,7 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-**Never run `./gradlew` directly: this PC is a live production server.** Run every build, test and lint through `scripts/safe-build.sh <tasks>` (serialized, no daemon, memory-capped; see rule 13 in `docs/RULES.md`). The `./gradlew` examples below are the task names to pass to it.
+**Never build or test on this PC: it is a live production server (`./gradlew`, `scripts/safe-build.sh` and `scripts/dev-install.sh` all refuse).** Run every build, test and lint on the Mac: `scripts/mac-dev-install.sh --build-only --task "<gradle tasks>"` from your worktree root (e.g. `:app:assembleDebug`, or `":app:testDebugUnitTest :domain:test"`). It copies the APK (`app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`) or test reports back and never touches the emulator; never install on the Mac emulator unless the owner says it is free. See rule 13 in `docs/RULES.md`. The `./gradlew` examples below are only task names to pass to it.
 
 Gradle wrapper, multi-module Android build (AGP 9.x, Kotlin, Compose).
 

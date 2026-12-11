@@ -5,9 +5,9 @@ rules (never push to `master`; fork-only work goes straight to `custom`; only up
 contributions use a PR, branched from `origin/master`). Build commands and architecture
 are in `CLAUDE.md`.
 
-**Builds:** never run `./gradlew` directly. This PC is a live production server. Use `scripts/safe-build.sh <tasks>` (one build at a time, no daemon, memory-capped). See rule 13 in `docs/RULES.md`.
+**Builds and tests: NEVER on this PC.** It is a live production server and must not build this repo (plain `./gradlew`, `scripts/safe-build.sh` and `scripts/dev-install.sh` refuse). Build and test only on the Mac, from your worktree root: `scripts/mac-dev-install.sh --build-only --task :app:assembleDebug` (or `--task ":app:testDebugUnitTest :domain:test"` for tests). It rsyncs to the Mac, builds there (one build at a time, RAM-guarded), copies the APK (`app/build/outputs/apk/debug/app-arm64-v8a-debug.apk`) or the test reports back, and never touches the emulator. The last stdout line is `DONE <path> <sha>` or `ERROR <CODE> <reason>`. See rule 13 in `docs/RULES.md`.
 
-**Emulator install:** to build and install the debug APK on the Mac emulator, run `scripts/dev-install.sh` (uses safe-build; `--help` for options).
+**Emulator:** never install on the Mac emulator (plain `scripts/mac-dev-install.sh` without `--build-only`) unless the owner says it is free; it can be running a long UI check.
 
 **Releases:** the only thing that builds a release is the `Release` workflow (`.github/workflows/release.yml`), and it only does so when `versionName` in `app/build.gradle.kts` changes on `custom`. To ship, bump `versionName` and `versionCode` together and push to `custom`; the release is tagged `v<versionName>-custom` with every APK attached, and an existing tag is never rebuilt. Do not bump the version unless the owner asks for a release. The weekly `sync-upstream.yml` only merges and compile-checks, it never publishes. Never run a local release build to publish, and never put keystore or password values in the repo or in logs (CI reads `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` from repository secrets). Details: `docs/releasing.md`.
 
