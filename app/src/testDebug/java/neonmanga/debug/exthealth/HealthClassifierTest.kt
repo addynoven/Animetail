@@ -33,6 +33,12 @@ class HealthClassifierTest {
     }
 
     @Test
+    fun `a later timeout is slow, a first-call timeout is broken`() {
+        assertEquals(Health.SLOW, HealthClassifier.classifySource(listOf(ok("popular"), fail("details", "timeout after 20s"))))
+        assertEquals(Health.BROKEN, HealthClassifier.classifySource(listOf(fail("popular", "timeout after 15s"))))
+    }
+
+    @Test
     fun `a failure beats slowness`() {
         assertEquals(Health.BROKEN, HealthClassifier.classifySource(listOf(ok("popular", 30_000), fail("details", "boom"))))
     }

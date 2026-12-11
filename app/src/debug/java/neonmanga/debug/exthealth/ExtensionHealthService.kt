@@ -50,6 +50,7 @@ class ExtensionHealthService : Service() {
             limit = intent?.getIntExtra("limit", 0) ?: 0,
             reset = intent?.getBooleanExtra("reset", false) ?: false,
             only = intent?.getStringExtra("only")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty(),
+            concurrency = intent?.getIntExtra("concurrency", 8) ?: 8,
             mode = intent?.getStringExtra("mode") ?: "all",
         )
         @Suppress("UNCHECKED_CAST")

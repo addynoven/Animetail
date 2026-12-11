@@ -14,6 +14,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -39,6 +41,8 @@ data class RunConfig(
     val mode: String = "all",
     /** Package names (novel plugin ids) to handle; empty means no filter. */
     val only: Set<String> = emptySet(),
+    /** Extensions tested at the same time. */
+    val concurrency: Int = 8,
 ) {
     companion object {
         val ALL_KINDS = setOf("manga", "anime", "movies", "novels")
@@ -221,11 +225,32 @@ class ExtensionHealthRunner(
         val pending = chosen.filter { r -> results.none { it.kind == r.kind && it.pkg == r.pkg } }
         total = pending.size
         finished = 0
-        log("test: ${chosen.size} installed, ${pending.size} to test")
-        pending.forEach { r ->
-            currentCoroutineContext().ensureActive()
-            record(r.kind, r.pkg) { testRecord(r) }
+        log("test: ${chosen.size} installed, ${pending.size} to test, concurrency ${config.concurrency}")
+
+        // Pass 1: popular only, short timeout. Dead, blocked and unreachable ones are decided here
+        val gate = kotlinx.coroutines.sync.Semaphore(config.concurrency.coerceAtLeast(1))
+        val survivors = java.util.Collections.synchronizedList(mutableListOf<InstallRecord>())
+        phase = "test-probe"
+        kotlinx.coroutines.coroutineScope {
+            pending.map { r ->
+                async {
+                    gate.withPermit {
+                        val res = runGuarded(r, probe = true)
+                        if (res.health == Health.WORKING) survivors += r else commit(res)
+                    }
+                }
+            }.awaitAll()
         }
+        log("probe done: ${survivors.size} of ${pending.size} answered popular, rest decided")
+
+        // Pass 2: the full chain, only for the ones that answered
+        phase = "test-full"
+        kotlinx.coroutines.coroutineScope {
+            survivors.map { r ->
+                async { gate.withPermit { commit(runGuarded(r, probe = false)) } }
+            }.awaitAll()
+        }
+        saveResults(force = true)
     }
 
     private suspend fun discoverInstalled(): List<InstallRecord> {
@@ -242,28 +267,42 @@ class ExtensionHealthRunner(
         return out
     }
 
-    private suspend fun record(kind: String, pkg: String, test: suspend () -> ExtensionResult) {
-        writeStatus("running", "test $kind $pkg")
+    private suspend fun runGuarded(r: InstallRecord, probe: Boolean): ExtensionResult {
         val started = System.currentTimeMillis()
-        val result = try {
-            test()
+        return try {
+            testRecord(r, probe)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {
-            logcat(LogPriority.ERROR, e) { "ExtHealth: harness error on $pkg" }
+            logcat(LogPriority.ERROR, e) { "ExtHealth: harness error on ${r.pkg}" }
             ExtensionResult(
-                kind, pkg, pkg, "", false, "", Health.BROKEN, "harness", describe(e),
+                r.kind, r.pkg, r.name, r.lang, r.nsfw, r.version, Health.BROKEN, "harness", describe(e),
                 System.currentTimeMillis() - started, Instant.now().toString(),
             )
         }
-        results.removeAll { it.kind == kind && it.pkg == pkg }
-        results += result
-        finished++
-        saveResults()
-        log("[$finished/$total] test $kind ${result.name} (${result.pkg}) -> ${result.health} ${result.failingStage.orEmpty()} ${result.error.orEmpty().take(120)}")
     }
 
-    private suspend fun testRecord(r: InstallRecord): ExtensionResult {
+    /** Stores a final verdict. Safe to call from several coroutines. */
+    private fun commit(result: ExtensionResult) {
+        val n = synchronized(resultsLock) {
+            results.removeAll { it.kind == result.kind && it.pkg == result.pkg }
+            results += result
+            ++finished
+        }
+        saveResults()
+        log("[$n/$total] test ${result.kind} ${result.name} (${result.pkg}) -> ${result.health} ${result.failingStage.orEmpty()} ${result.error.orEmpty().take(120)}")
+    }
+
+    private val resultsLock = Any()
+    private val hostGates = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.sync.Semaphore>()
+
+    /** At most [HOST_CAP] sources of the same site are called at the same time. */
+    private suspend fun <T> perHost(baseUrl: String?, name: String, block: suspend () -> T): T {
+        val host = runCatching { java.net.URI(baseUrl.orEmpty()).host }.getOrNull() ?: name
+        return hostGates.getOrPut(host) { kotlinx.coroutines.sync.Semaphore(HOST_CAP) }.withPermit { block() }
+    }
+
+    private suspend fun testRecord(r: InstallRecord, probe: Boolean): ExtensionResult {
         val started = System.currentTimeMillis()
         var loadFailure: String? = if (r.installed) null else (r.error ?: "not installed")
         var sources = emptyList<SourceResult>()
@@ -274,21 +313,25 @@ class ExtensionHealthRunner(
                     val loaded = m.getLoadedExtensions().firstOrNull { it.pkgName == r.pkg }
                     val notLoaded = m.getNotLoadedExtensions().firstOrNull { it.pkgName == r.pkg }
                     when {
-                        loaded != null -> sources = pickSources(loaded.sources.filterIsInstance<CatalogueSource>()) { it.lang }.map { testMangaSource(it) }
+                        loaded != null -> sources = pickSources(loaded.sources.filterIsInstance<CatalogueSource>()) { it.lang }.map { src ->
+                            perHost((src as? eu.kanade.tachiyomi.source.online.HttpSource)?.baseUrl, src.name) { testMangaSource(src, probe, CALL_TIMEOUT_MS) }
+                        }
                         notLoaded != null -> loadFailure = "not loaded: ${notLoaded.reason}"
                         else -> loadFailure = "not installed any more"
                     }
                 }
                 "novels" -> {
                     val plugin = graph.lnReaderPluginStore.pluginsFlow.value.firstOrNull { it.id == r.pkg }
-                    if (plugin == null) loadFailure = "not installed any more" else sources = listOf(testMangaSource(LnReaderNovelSource(plugin, context)))
+                    if (plugin == null) loadFailure = "not installed any more" else sources = listOf(perHost(plugin.site, plugin.name) { testMangaSource(LnReaderNovelSource(plugin, context), probe, NOVEL_TIMEOUT_MS) })
                 }
                 else -> {
                     val m = graph.animeExtensionManager
                     val loaded = m.getLoadedExtensions().firstOrNull { it.pkgName == r.pkg }
                     val notLoaded = m.getNotLoadedExtensions().firstOrNull { it.pkgName == r.pkg }
                     when {
-                        loaded != null -> sources = pickSources(loaded.sources.filterIsInstance<AnimeCatalogueSource>()) { it.lang }.map { testAnimeSource(it) }
+                        loaded != null -> sources = pickSources(loaded.sources.filterIsInstance<AnimeCatalogueSource>()) { it.lang }.map { src ->
+                            perHost((src as? eu.kanade.tachiyomi.animesource.online.AnimeHttpSource)?.baseUrl, src.name) { testAnimeSource(src, probe, CALL_TIMEOUT_MS) }
+                        }
                         notLoaded != null -> loadFailure = "not loaded: ${notLoaded.reason}"
                         else -> loadFailure = "not installed any more"
                     }
@@ -300,54 +343,53 @@ class ExtensionHealthRunner(
 
     // ---- per source calls --------------------------------------------------------------------------------------
 
-    private suspend fun testMangaSource(source: CatalogueSource): SourceResult {
-        val t = StageTracker()
+    /** [probe]: only the popular call, with the short probe timeout. Otherwise the full chain, stopping at the first failure. */
+    private suspend fun testMangaSource(source: CatalogueSource, probe: Boolean, timeoutMs: Long): SourceResult {
+        val t = StageTracker(if (probe) PROBE_TIMEOUT_MS else timeoutMs)
         val popular = t.stage("popular") { source.getPopularManga(1).mangas.also { check(it.isNotEmpty()) { "empty popular list" } } }
-        val item: SManga? = popular?.first()
-        t.stage("search") { source.getSearchManga(1, searchWord(item?.title), source.getFilterList()) }
-        if (item != null) {
-            t.stage("details") { source.getMangaDetails(item) }
-            val chapters = t.stage("chapters") {
-                source.getChapterList(item).also { check(it.isNotEmpty()) { "no chapters" } }
-            }
-            val chapter = chapters?.firstOrNull()
-            if (chapter != null) {
-                if (source is NovelSource) {
-                    t.stage("text") { source.getChapterText(chapter).also { check(it.isNotBlank()) { "empty chapter text" } } }
-                } else {
-                    t.stage("pages") { source.getPageList(chapter).also { check(it.isNotEmpty()) { "no pages" } } }
-                }
-            }
+            ?: return t.finish(source.name, source.lang)
+        if (probe) return t.finish(source.name, source.lang)
+        val item: SManga = popular.first()
+        t.stage("search") { source.getSearchManga(1, searchWord(item.title), source.getFilterList()) }
+            ?: return t.finish(source.name, source.lang)
+        t.stage("details") { source.getMangaDetails(item) } ?: return t.finish(source.name, source.lang)
+        val chapters = t.stage("chapters") {
+            source.getChapterList(item).also { check(it.isNotEmpty()) { "no chapters" } }
+        } ?: return t.finish(source.name, source.lang)
+        val chapter = chapters.first()
+        if (source is NovelSource) {
+            t.stage("text") { source.getChapterText(chapter).also { check(it.isNotBlank()) { "empty chapter text" } } }
+        } else {
+            t.stage("pages") { source.getPageList(chapter).also { check(it.isNotEmpty()) { "no pages" } } }
         }
         return t.finish(source.name, source.lang)
     }
 
     @Suppress("DEPRECATION")
-    private suspend fun testAnimeSource(source: AnimeCatalogueSource): SourceResult {
-        val t = StageTracker()
+    private suspend fun testAnimeSource(source: AnimeCatalogueSource, probe: Boolean, timeoutMs: Long): SourceResult {
+        val t = StageTracker(if (probe) PROBE_TIMEOUT_MS else timeoutMs)
         val popular = t.stage("popular") { source.getPopularAnime(1).animes.also { check(it.isNotEmpty()) { "empty popular list" } } }
-        val item: SAnime? = popular?.first()
-        t.stage("search") { source.getSearchAnime(1, searchWord(item?.title), source.getFilterList()) }
-        if (item != null) {
-            val update = t.stage("episodes") {
-                source.getAnimeEpisodeUpdate(item, emptyList(), fetchDetails = true, fetchEpisodes = true)
-                    .also { check(it.episodes.isNotEmpty()) { "no episodes" } }
+            ?: return t.finish(source.name, source.lang)
+        if (probe) return t.finish(source.name, source.lang)
+        val item: SAnime = popular.first()
+        t.stage("search") { source.getSearchAnime(1, searchWord(item.title), source.getFilterList()) }
+            ?: return t.finish(source.name, source.lang)
+        val update = t.stage("episodes") {
+            source.getAnimeEpisodeUpdate(item, emptyList(), fetchDetails = true, fetchEpisodes = true)
+                .also { check(it.episodes.isNotEmpty()) { "no episodes" } }
+        } ?: return t.finish(source.name, source.lang)
+        val episode = update.episodes.first()
+        t.stage("videos") {
+            val hosters = source.getHosterList(episode)
+            val videos = if (hosters.isNotEmpty()) {
+                hosters.take(3).firstNotNullOfOrNull { h ->
+                    (h.videoList ?: runCatching { source.getVideoList(h) }.getOrNull()).orEmpty().takeIf { it.isNotEmpty() }
+                }.orEmpty()
+            } else {
+                source.getVideoList(episode)
             }
-            val episode = update?.episodes?.firstOrNull()
-            if (episode != null) {
-                t.stage("videos") {
-                    val hosters = source.getHosterList(episode)
-                    val videos = if (hosters.isNotEmpty()) {
-                        hosters.take(3).firstNotNullOfOrNull { h ->
-                            (h.videoList ?: runCatching { source.getVideoList(h) }.getOrNull()).orEmpty().takeIf { it.isNotEmpty() }
-                        }.orEmpty()
-                    } else {
-                        source.getVideoList(episode)
-                    }
-                    check(videos.isNotEmpty()) { "no videos (${hosters.size} hosters)" }
-                    videos
-                }
-            }
+            check(videos.isNotEmpty()) { "no videos (${hosters.size} hosters)" }
+            videos
         }
         return t.finish(source.name, source.lang)
     }
@@ -390,7 +432,7 @@ class ExtensionHealthRunner(
     }
 
     /** Runs the calls of one source and records them with timing and the error that stopped them. */
-    private inner class StageTracker {
+    private inner class StageTracker(private val timeoutMs: Long) {
         private val stages = mutableListOf<StageResult>()
 
         suspend fun <T> stage(name: String, block: suspend () -> T): T? {
@@ -399,10 +441,10 @@ class ExtensionHealthRunner(
             var error: String? = null
             var value: T? = null
             try {
-                val finished = withTimeoutOrNull(CALL_TIMEOUT_MS) { runCatching { job.await() } }
+                val finished = withTimeoutOrNull(timeoutMs) { runCatching { job.await() } }
                 if (finished == null) {
                     job.cancel()
-                    error = "timeout after ${CALL_TIMEOUT_MS / 1000}s"
+                    error = "timeout after ${timeoutMs / 1000}s"
                 } else {
                     finished.onSuccess { value = it }.onFailure { error = describe(it) }
                 }
@@ -457,13 +499,22 @@ class ExtensionHealthRunner(
         writeStatus("running", null)
     }
 
-    private fun saveResults() {
-        val tmp = File(dir, "results.json.tmp")
-        tmp.writeText(json.encodeToString(ListSerializer(ExtensionResult.serializer()), results))
-        tmp.renameTo(resultsFile)
-        writeStatus("running", null)
+    @Volatile private var lastSave = 0L
+
+    /** Writes results.json; at most every 2 s unless [force], since the file is several MB. */
+    private fun saveResults(force: Boolean = false) {
+        synchronized(resultsLock) {
+            val now = System.currentTimeMillis()
+            if (!force && now - lastSave < 2_000L) return
+            lastSave = now
+            val tmp = File(dir, "results.json.tmp")
+            tmp.writeText(json.encodeToString(ListSerializer(ExtensionResult.serializer()), results))
+            tmp.renameTo(resultsFile)
+            writeStatus("running", null)
+        }
     }
 
+    @Synchronized
     private fun writeStatus(state: String, current: String?) {
         statusFile.writeText(
             """{"state":"$state","phase":"$phase","finished":$finished,"total":$total,"current":${current?.let { "\"$it\"" } ?: "null"},"updated":"${Instant.now()}"}""",
@@ -473,7 +524,10 @@ class ExtensionHealthRunner(
     private fun log(msg: String) = logcat(LogPriority.INFO) { "ExtHealth: $msg" }
 
     private companion object {
-        const val CALL_TIMEOUT_MS = 60_000L
+        const val PROBE_TIMEOUT_MS = 15_000L
+        const val CALL_TIMEOUT_MS = 20_000L
+        const val NOVEL_TIMEOUT_MS = 60_000L
+        const val HOST_CAP = 2
         const val INSTALL_TIMEOUT_MS = 180_000L
         const val LOAD_TIMEOUT_MS = 30_000L
         const val MAX_SOURCES = 2

@@ -2,7 +2,7 @@
 # Install every extension on the Mac emulator and test them, then write the Obsidian board.
 #
 #   scripts/ext-health.sh [--mode install|test|all] [--kinds manga,anime,movies,novels] [--limit N]
-#                         [--only pkg1,pkg2] [--reset] [--build] [--pull-only] [--out FILE]
+#                         [--only pkg1,pkg2] [--concurrency N] [--reset] [--build] [--pull-only] [--out FILE]
 #
 # install: installs every listed extension (kept installed, nothing is ever uninstalled), resumable.
 # test:    runs the checks against what is installed, no installs, resumable.
@@ -16,7 +16,7 @@ set -uo pipefail
 SERIAL="127.0.0.1:5556"
 PKG="com.neonmanga.app.dev"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-MODE=all KINDS="manga,anime,movies,novels" LIMIT=0 ONLY="" RESET=0 BUILD=0 PULL_ONLY=0
+MODE=all CONC=8 KINDS="manga,anime,movies,novels" LIMIT=0 ONLY="" RESET=0 BUILD=0 PULL_ONLY=0
 OUT="/home/neon/vault/Extension Health.md"
 WORK="$REPO/build/ext-health"
 IDLE_LIMIT=900   # seconds without status change before giving up
@@ -28,6 +28,7 @@ while [ $# -gt 0 ]; do
     --limit) LIMIT="$2"; shift 2 ;;
     --only) ONLY="$2"; shift 2 ;;
     --reset) RESET=1; shift ;;
+    --concurrency) CONC="$2"; shift 2 ;;
     --build) BUILD=1; shift ;;
     --pull-only) PULL_ONLY=1; shift ;;
     --out) OUT="$2"; shift 2 ;;
@@ -60,7 +61,7 @@ if [ "$PULL_ONLY" -eq 0 ]; then
   adb_ shell am start -n "$PKG/eu.kanade.tachiyomi.ui.main.MainActivity" >/dev/null
   sleep 6
   adb_ shell "rm -f $REMOTE/status.json" 2>/dev/null
-  args=(--es kinds "$KINDS" --es mode "$MODE" --ei limit "$LIMIT")
+  args=(--es kinds "$KINDS" --es mode "$MODE" --ei limit "$LIMIT" --ei concurrency "$CONC")
   [ -n "$ONLY" ] && args+=(--es only "$ONLY")
   [ "$RESET" -eq 1 ] && args+=(--ez reset true)
   adb_ logcat -c
