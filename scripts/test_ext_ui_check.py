@@ -20,6 +20,7 @@ def screen(*kids):
 
 
 TOOLBAR = node("Some Source", b=(100, 150, 600, 280)) + node("Popular", clickable=True, b=(0, 300, 300, 400))
+CHIPS_OK = True
 def card(title, x, y):
     return node(clickable=True, b=(x, y, x + 340, y + 520), kids=node(title, b=(x, y + 440, x + 340, y + 520)))
 
@@ -32,7 +33,8 @@ class Parse(unittest.TestCase):
         self.assertIsNotNone(s.root)
         self.assertEqual((s.width, s.height), (1080, 2424))
         r = lib.browse_state(s)
-        self.assertEqual((r["state"], r["first"]), ("ITEMS", "Aniyomi: 1MinDrama"))
+        self.assertEqual(r["state"], "LOADING")  # no Popular/Latest chips: not a browse screen
+        self.assertEqual(lib.grid_items(s)[0][1], "Aniyomi: 1MinDrama")
 
     def test_garbage(self):
         self.assertIsNone(lib.parse_dump("nope").root)
@@ -169,7 +171,7 @@ class Driver(unittest.TestCase):
     def test_selection(self):
         class A: pass
         a = A(); a.sites = "UP,UP_BLOCKED"; a.kinds = "manga,anime,movies"; a.control_only = False; a.control = 30
-        a.health = self.m.HEALTH_JSON; a.only = ""; a.limit = 0
+        a.health = self.m.HEALTH_JSON; a.only = ""; a.limit = 0; a.api_working = False; a.phase = "all"
         ts = self.m.load_targets(a)
         self.assertGreater(len(ts), 1000)
         self.assertEqual(sum(t["group"] == "control" for t in ts), 30)

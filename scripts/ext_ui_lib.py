@@ -19,7 +19,7 @@ CHROME = {
 }
 CF_RE = re.compile(r"cloudflare|just a moment|captcha|cf-|attention required|enable javascript|http error (403|503)|"
                    r"\b(403|503)\b.*(forbidden|unavailable)|bot (protection|check)|verify you are human", re.I)
-COUNT_RE = re.compile(r"^(\d[\d,]*)\s+(chapters?|episodes?)$", re.I)
+COUNT_RE = re.compile(r"^(\d[\d,]*)\s+(chapters?|episodes?|seasons?)$", re.I)
 NO_CHAPTERS_RE = re.compile(r"no (chapters|episodes) found", re.I)
 EMPTY_RE = re.compile(r"no results found|nothing (found|here)|well, this is awkward|no (manga|anime|entries)", re.I)
 ERRORISH_RE = re.compile(r"error|exception|failed|unable to|timeout|timed out|could not|couldn't|unexpected|"
@@ -147,12 +147,18 @@ def browse_state(s: Screen) -> dict:
     if s.root is None:
         return {"state": "UNKNOWN", "why": "no dump"}
     items = grid_items(s)
+    # the Popular/Latest chips only exist on a Browse screen: avoids reading the previous screen while it is still closing
+    on_browse = bool(s.find_text(r"^(popular|latest)$"))
+    if items and not on_browse:
+        return {"state": "LOADING", "why": "not on the browse screen yet"}
     if items:
         snack = bool(s.find_text(r"^retry$")) and any(ERRORISH_RE.search(t) for t in s.all_text())
         return {"state": "ITEMS", "count": len(items), "first": items[0][1], "tap": items[0][0].center,
                 "snackbar_error": snack}
     if s.find_text(r"^retry$"):
         msg = error_message(s)
+        if EMPTY_RE.search(msg):
+            return {"state": "EMPTY", "message": msg}
         return {"state": "CLOUDFLARE" if CF_RE.search(msg) else "ERROR", "message": msg}
     for t in s.all_text():
         if EMPTY_RE.search(t):
@@ -178,7 +184,18 @@ def details_state(s: Screen) -> dict:
             count = int(m.group(1).replace(",", ""))
             break
     fab = [n for n in s.nodes() if re.match(r"^(start|resume)\b", n.label(), re.I) and n.bounds[1] > s.height * 0.6]
-    out = {"count": count, "fab": fab[0].center if fab else None}
+    if not fab:  # the real FAB is an unlabeled clickable View with a Button child, bottom right
+        fab = [n for n in s.nodes() if n.clickable and not n.texts() and 200 <= n.w <= 500 and 100 <= n.h <= 260
+               and n.bounds[0] > s.width * 0.45 and n.bounds[1] > s.height * 0.7]
+    row = [n for n in s.nodes() if n.clickable and n.w > s.width * 0.8 and n.bounds[1] > CONTENT_TOP_PX
+           and any(re.match(r"^(ep(isode)?|chapter|ch\.?|season|movie|part|vol(ume)?)\b", t, re.I) for t in n.texts())]
+    row.sort(key=lambda n: n.bounds[1])
+    out = {"count": count, "fab": fab[0].center if fab else None, "row": row[0].center if row else None}
+    hdr = next((n for n in s.nodes() if re.match(r"^\d[\d,]*\s+seasons?$", n.label(), re.I)), None)
+    if hdr is not None:  # an entry that lists seasons: the first season card leads to the real episode list
+        cards = [n for n in s.nodes() if n.clickable and n.bounds[1] >= hdr.bounds[3] - 5 and n.w > 300]
+        cards.sort(key=lambda n: (n.bounds[1], n.bounds[0]))
+        out.update(seasons=True, fab=None, row=cards[0].center if cards else None)
     texts = s.all_text()
     cf = next((t for t in texts if CF_RE.search(t)), None)
     if count:
@@ -187,13 +204,17 @@ def details_state(s: Screen) -> dict:
         out["state"] = "EMPTY"
     elif cf:
         out.update(state="CLOUDFLARE", message=cf)
-    elif has_progress(s):
+    elif has_progress(s) or count == 0:
         out["state"] = "LOADING"
+        if count == 0:
+            out["why"] = "list still empty (0 entries)"
     else:
         err = next((t for t in texts if ERRORISH_RE.search(t) and len(t) > 12), None)
         out.update(state="ERROR" if err else "UNKNOWN")
         if err:
             out["message"] = err
+        else:
+            out["why"] = "no chapter/episode list after timeout"
     return out
 
 
@@ -237,7 +258,8 @@ def analyze_logcat(text: str) -> dict:
         excs.append(e)
     # app-level noise that is not an extension problem
     noise = ("CancellationException", "InterruptedIOException", "ProcessCameraProvider", "SocketException: Socket closed",
-             "StandaloneCoroutine was cancelled", "JobCancellation")
+             "StandaloneCoroutine was cancelled", "JobCancellation", "Failed to load asset path",
+             "ServiceNotFoundException", "Death link does not exist")
     excs = [e for e in excs if not any(n in e for n in noise)]
     return {"fatal": fatal[:3], "exceptions": excs[:5]}
 
@@ -258,6 +280,6 @@ def verdict(steps: dict, log: dict, crashed: bool) -> tuple:
         if st in ("LOADING", "UNKNOWN", "DIALOG") and log.get("exceptions"):
             return "BROKEN", stage, log["exceptions"][0]
         if st == "LOADING":
-            return "BROKEN", stage, "still loading after timeout"
+            return "BROKEN", stage, r.get("why") or "still loading after timeout"
         return "BROKEN", stage, reason
     return "WORKING", None, None

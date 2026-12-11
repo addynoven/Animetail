@@ -34,12 +34,12 @@ PKG = "com.neonmanga.app.dev"
 MAIN = f"{PKG}/eu.kanade.tachiyomi.ui.main.MainActivity"
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_JSON = "/home/neon/vault/ext-site-check.json"
-HEALTH_JSON = "/home/neon/orca/workspaces/Animetail/vendace/build/ext-health/results.json"
+HEALTH_JSON = "/home/neon/orca/workspaces/Animetail/conger/build/ext-health/results.json"  # after the item-15 fix
 BOARD = "/home/neon/vault/Extension Health.md"
 REMOTE_SOURCES = f"/sdcard/Android/data/{PKG}/files/ext-ui/sources.json"
 
 # per-step budgets in seconds (a whole extension stays around 20 s)
-T_BROWSE, T_DETAILS, T_READER = 11.0, 7.0, 6.0
+T_BROWSE, T_DETAILS, T_READER = 11.0, 10.0, 10.0
 POLL = 0.6
 
 
@@ -133,23 +133,38 @@ def load_targets(a):
                 targets[r["pkg"]] = {"kind": r["kind"], "pkg": r["pkg"], "name": r["name"], "group": "site-up",
                                      "site": r["site"], "host": host(r.get("urls")), "api": {"stage": r.get("stage"),
                                                                                             "error": r.get("error")}}
-    if a.control and os.path.exists(a.health):
+    if os.path.exists(a.health):
         with open(a.health, encoding="utf-8") as f:
-            health = [r for r in json.load(f) if r["health"] == "WORKING" and r["kind"] in kinds and r["kind"] != "novels"]
-        random.Random(7).shuffle(health)
-        # every kind is represented: rare kinds (manga, movies) first, then anime fills up
-        health.sort(key=lambda r: {"manga": 0, "movies": 1}.get(r["kind"], 2))
-        for r in health[:a.control]:
+            health = [r for r in json.load(f) if r["kind"] in kinds and r["kind"] != "novels"]
+        working = [r for r in health if r["health"] == "WORKING"]
+        random.Random(7).shuffle(working)
+        # control sample: every kind represented (rare kinds first), tagged so the report can compare verdicts
+        per_kind = {k: [r for r in working if r["kind"] == k] for k in ("manga", "anime", "movies")}
+        sample = set()
+        while len(sample) < a.control and any(per_kind.values()):
+            for k in ("manga", "anime", "movies"):
+                if per_kind[k] and len(sample) < a.control:
+                    sample.add(per_kind[k].pop()["pkg"])
+        for r in working if (a.api_working or a.control_only) else [x for x in working if x["pkg"] in sample]:
+            if a.control_only and r["pkg"] not in sample:
+                continue
             t = targets.setdefault(r["pkg"], {"kind": r["kind"], "pkg": r["pkg"], "name": r["name"], "site": "",
                                               "host": "", "api": {"stage": None, "error": None}})
-            t["group"] = "control"
+            t["group"] = "control" if r["pkg"] in sample else "api-working"
             t["api"] = {"stage": None, "error": None, "health": "WORKING"}
+        for t in targets.values():
+            t.setdefault("group", "site-up")
     out = list(targets.values())
     if a.only:
         want = set(a.only.split(","))
         out = [t for t in out if t["pkg"] in want]
     # same site together (warm connections, one cloudflare wait at a time), controls first so problems show early
-    out.sort(key=lambda t: (t["group"] != "control", t["kind"], t["host"], t["name"].lower()))
+    order = {"control": 0, "api-working": 1, "site-up": 2}
+    if a.phase == "first":
+        out = [t for t in out if t["group"] != "site-up"]
+    elif a.phase == "rest":
+        out = [t for t in out if t["group"] == "site-up"]
+    out.sort(key=lambda t: (order[t["group"]], t["kind"], t["host"], t["name"].lower()))
     if a.limit:
         out = out[:a.limit]
     return out
@@ -195,9 +210,25 @@ def check(t, src, shots_dir):
         res, scr, ms = poll(lib.details_state, T_DETAILS, {"CHAPTERS", "EMPTY", "ERROR", "CLOUDFLARE"})
         res["ms"] = ms
         steps["details"] = res
-        if res["state"] == "CHAPTERS" and res.get("fab"):
+        if res["state"] == "CHAPTERS" and res.get("seasons") and res.get("row"):
+            tap(res["row"])
+            res, scr, ms2 = poll(lib.details_state, T_DETAILS, {"CHAPTERS", "EMPTY", "ERROR", "CLOUDFLARE"})
+            res["ms"] = ms + ms2
+            res["via_season"] = True
+            steps["details"] = res
+        if res["state"] == "CHAPTERS" and not res.get("fab"):
+            # the FAB fades in after the list; wait for it, else fall back to the first episode/chapter row
+            for _ in range(4):
+                time.sleep(0.5)
+                again = lib.details_state(dump())
+                if again.get("fab"):
+                    res["fab"] = again["fab"]
+                    break
+                res["row"] = again.get("row") or res.get("row")
+        target = res.get("fab") or res.get("row") if res["state"] == "CHAPTERS" else None
+        if target:
             # 3. reader / player
-            tap(res["fab"])
+            tap(target)
             time.sleep(1.0)
             act = [""]
 
@@ -209,7 +240,7 @@ def check(t, src, shots_dir):
             res["ms"], res["activity"] = ms, act[0]
             steps["reader"] = res
         elif res["state"] == "CHAPTERS":
-            steps["reader"] = {"state": "UNKNOWN", "why": "no Start/Resume button found", "ms": 0}
+            steps["reader"] = {"state": "UNKNOWN", "why": "no Start/Resume button or episode row found", "ms": 0}
     else:
         steps["details"] = {"state": "SKIPPED"}
         steps["reader"] = {"state": "SKIPPED"}
@@ -220,7 +251,7 @@ def check(t, src, shots_dir):
     time.sleep(0.3)
     pid1 = app_pid()
     crashed = (not pid1) or (pid0 != pid1)
-    log = lib.analyze_logcat(adb("logcat", "-d", "-v", "brief", "*:W", timeout=30))
+    log = lib.analyze_logcat(adb("logcat", "-d", "-v", "brief", *(["--pid=" + pid1] if pid1 else []), "*:W", timeout=30))
     v, stage, reason = lib.verdict(steps, log, crashed)
 
     r = {"kind": t["kind"], "pkg": t["pkg"], "name": t["name"], "group": t["group"], "site": t["site"],
@@ -324,6 +355,9 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--control", type=int, default=30, help="sample of API-WORKING extensions to validate the script")
     ap.add_argument("--control-only", action="store_true")
+    ap.add_argument("--api-working", action="store_true", help="also include every extension the API harness found WORKING")
+    ap.add_argument("--phase", choices=["all", "first", "rest"], default="all",
+                    help="first = control + API-working, rest = the other UP sites")
     ap.add_argument("--health", default=HEALTH_JSON)
     ap.add_argument("--reset", action="store_true", help="ignore earlier results")
     ap.add_argument("--retry-failed", action="store_true", help="re-run everything that is not WORKING")
