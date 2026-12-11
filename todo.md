@@ -192,7 +192,7 @@ model. (Explicitly out of scope, noted so it isn't proposed again.)
 **Priority:** High · **Type:** Cleanup/bug · **Audit:** done 2026-12-07
 
 Verified against live `index.pb` / `index.min.json`, the GitHub API and the device DB
-(`extension_store` table pulled from `com.dark.animetailv2.dev`).
+(`extension_store` table pulled from `com.neonmanga.app.dev`).
 
 | Store | Index | Extensions | Repo | Verdict |
 |---|---|---|---|---|

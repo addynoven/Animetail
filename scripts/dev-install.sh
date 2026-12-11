@@ -16,7 +16,7 @@
 set -uo pipefail
 
 SERIAL="127.0.0.1:5556"                  # Mac emulator, adb-forwarded (see mac-emu in ~/.config/fish/config.fish)
-PKG="com.dark.animetailv2.dev"           # debug package
+PKG="com.neonmanga.app.dev"           # debug package
 APK_REL="app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"   # arm64 only; the armeabi-v7a APK fails with NO_MATCHING_ABIS
 KEYSTORE_SRC="/storage/programs/android/kotlin/Animetail/keystore.properties"
 DEFAULT_TASK=":app:assembleDebug"

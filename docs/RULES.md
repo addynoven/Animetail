@@ -9,7 +9,7 @@ Shipped features: `docs/feature-decisions.md`. Backlog: `todo.md`.
 "Neon Manga": a personal, solo-maintained fork `addynoven/NeonManga` of
 `Animetailapp/Animetail` (an Aniyomi/Mihon derivative). Reads manga, watches anime, reads
 novels (LNReader JS plugins), with TachiyomiSY / Komikku / J2K features ported in.
-Package `com.dark.animetailv2`. Architecture and build commands are in `CLAUDE.md`.
+Package `com.neonmanga.app`. Architecture and build commands are in `CLAUDE.md`.
 
 ## 2. Remotes and branches
 

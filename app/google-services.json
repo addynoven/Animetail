@@ -10,7 +10,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:86548812614:android:b2837afccb8aadda120b47",
         "android_client_info": {
-          "package_name": "com.dark.animetailv2"
+          "package_name": "com.neonmanga.app"
         }
       },
       "oauth_client": [
@@ -39,7 +39,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:86548812614:android:59e5d9fb29111f62120b47",
         "android_client_info": {
-          "package_name": "com.dark.animetailv2.debug"
+          "package_name": "com.neonmanga.app.debug"
         }
       },
       "oauth_client": [
