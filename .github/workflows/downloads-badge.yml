@@ -1,0 +1,52 @@
+name: Update download counter
+
+# Keeps .github/badges/downloads.json up to date for the README badge.
+# Total = BASE_DOWNLOADS (downloads of the earlier releases, before this
+# repository's counter started) + every download of every release asset here.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  BASE_DOWNLOADS: 1427
+
+jobs:
+  badge:
+    if: github.repository == 'addynoven/NeonManga'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: custom
+
+      - name: Count downloads and write the badge file
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          live=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '[.[].assets[].download_count] | add // 0' | paste -sd+ - | bc)
+          total=$((BASE_DOWNLOADS + live))
+          pretty=$(printf "%'d" "$total")
+          mkdir -p .github/badges
+          printf '{"schemaVersion":1,"label":"downloads","message":"%s","color":"brightgreen"}\n' "$pretty" \
+            > .github/badges/downloads.json
+          echo "live=$live total=$total"
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- .github/badges/downloads.json; then
+            echo "No change"; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/badges/downloads.json
+          git commit -m "chore: update download counter"
+          git push origin HEAD:custom

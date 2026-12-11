@@ -13,7 +13,13 @@
 **Read manga and novels, watch anime and series, in one Android app.**
 An easy app for your favourite manga, novels and anime. Pick what you like, and it sets everything up for you.
 
-[Download](https://github.com/addynoven/NeonManga/releases/latest) · [Report a problem](https://github.com/addynoven/NeonManga/issues)
+<p>
+  <a href="https://github.com/addynoven/NeonManga/releases/latest"><img alt="Downloads" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Faddynoven%2FNeonManga%2Fcustom%2F.github%2Fbadges%2Fdownloads.json&style=for-the-badge" /></a>
+  <a href="https://github.com/addynoven/NeonManga/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/addynoven/NeonManga?style=for-the-badge&label=latest" /></a>
+  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=for-the-badge&logo=android&logoColor=white" />
+</p>
+
+[**⬇ Download the app**](https://github.com/addynoven/NeonManga/releases/latest) · [Report a problem](https://github.com/addynoven/NeonManga/issues)
 
 </div>
 
@@ -36,6 +42,18 @@ Not working? Try `app-universal-release.apk` instead. It fits every phone, it is
 - **Everything you would expect:** keep a library with categories, download chapters to read offline, sync your progress with AniList, MyAnimeList and others, back up your data, dark and light themes, and a reader that works the way you like (swipe, scroll, webtoon).
 
 The app comes with no content of its own. Sources are provided by third parties.
+
+## Questions
+
+**Is it free?** Yes, free with no ads.
+
+**Where are the manga and anime from?** The app has no content of its own. It uses sources made by other people, and sets up a working set for you. If one site goes down, it switches to the next.
+
+**Will updating delete my library?** No. Install the new version over the old one and everything stays.
+
+**Which file do I pick?** `app-arm64-v8a-release.apk` for almost every phone. If it will not install, use `app-universal-release.apk`.
+
+**Can I use it on iPhone?** Not at the moment, it is Android only.
 
 ## Something broken or missing?
 
