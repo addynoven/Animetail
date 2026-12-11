@@ -34,7 +34,7 @@ jobs:
           live=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
             --jq '[.[].assets[].download_count] | add // 0' | paste -sd+ - | bc)
           total=$((BASE_DOWNLOADS + live))
-          pretty=$(printf "%'d" "$total")
+          pretty=$(echo "$total" | sed ':a;s/\B[0-9]\{3\}\>/,&/;ta')
           mkdir -p .github/badges
           printf '{"schemaVersion":1,"label":"downloads","message":"%s","color":"brightgreen"}\n' "$pretty" \
             > .github/badges/downloads.json
