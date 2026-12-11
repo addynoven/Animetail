@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.isVisible
 import com.google.android.material.progressindicator.CircularProgressIndicator
+import eu.kanade.presentation.theme.CoverSeedTheme
 import eu.kanade.presentation.theme.TachiyomiTheme
 import tachiyomi.presentation.core.components.CombinedCircularProgressIndicator
 
@@ -40,7 +41,10 @@ class ReaderProgressIndicator @JvmOverloads constructor(
     @Composable
     override fun Content() {
         TachiyomiTheme {
-            CombinedCircularProgressIndicator(progress = { progress })
+            // The ring takes the cover color of the open entry
+            CoverSeedTheme(seedColor = context.readerCoverSeed()) {
+                CombinedCircularProgressIndicator(progress = { progress })
+            }
         }
     }
 

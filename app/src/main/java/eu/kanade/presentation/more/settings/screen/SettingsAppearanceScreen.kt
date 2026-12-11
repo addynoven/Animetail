@@ -174,6 +174,16 @@ data object SettingsAppearanceScreen : SearchableSettings {
                     enabled = themeCoverBased,
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.libraryColored,
+                    title = stringResource(TLMR.strings.pref_library_colored),
+                    subtitle = stringResource(TLMR.strings.pref_library_colored_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.preloadLibraryColor,
+                    title = stringResource(TLMR.strings.pref_preload_library_color),
+                    subtitle = stringResource(TLMR.strings.pref_preload_library_color_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.usePanoramaCoverMangaInfo,
                     title = stringResource(TLMR.strings.pref_panorama_cover),
                     subtitle = stringResource(TLMR.strings.pref_panorama_cover_summary),
