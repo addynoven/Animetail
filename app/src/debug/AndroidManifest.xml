@@ -6,6 +6,10 @@
         <receiver
             android:name="neonmanga.debug.exthealth.ExtensionHealthReceiver"
             android:exported="true" />
+        <!-- Writes pkg -> source ids for scripts/ext-ui-check.py -->
+        <receiver
+            android:name="neonmanga.debug.uicheck.UiCheckSourcesReceiver"
+            android:exported="true" />
         <service
             android:name="neonmanga.debug.exthealth.ExtensionHealthService"
             android:exported="false"

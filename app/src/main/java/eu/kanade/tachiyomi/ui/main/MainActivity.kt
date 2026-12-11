@@ -715,6 +715,22 @@ class MainActivity : BaseActivity() {
                 null
             }
 
+            // Debug builds only: scripts/ext-ui-check.py opens a source's Browse screen directly
+            DEBUG_OPEN_BROWSE -> {
+                if (!BuildConfig.DEBUG) return false
+                val sourceId = intent.getLongExtra("sourceId", 0L)
+                if (sourceId == 0L) return false
+                navigator.popToRoot()
+                navigator.push(
+                    if (intent.getBooleanExtra("anime", false)) {
+                        BrowseAnimeSourceRoute(sourceId, null)
+                    } else {
+                        BrowseMangaSourceRoute(sourceId, null)
+                    },
+                )
+                null
+            }
+
             Intent.ACTION_APPLICATION_PREFERENCES -> {
                 navigator.popToRoot()
                 navigator.openSettings(twoPane = resources.configuration.isTabletUi())
@@ -837,6 +853,7 @@ class MainActivity : BaseActivity() {
     companion object {
         const val INTENT_SEARCH = "eu.kanade.tachiyomi.SEARCH"
         const val INTENT_ANIMESEARCH = "eu.kanade.tachiyomi.ANIMESEARCH"
+        const val DEBUG_OPEN_BROWSE = "neonmanga.debug.OPEN_BROWSE"
         const val INTENT_SEARCH_QUERY = "query"
         const val INTENT_SEARCH_FILTER = "filter"
         const val INTENT_SEARCH_TYPE = "type"

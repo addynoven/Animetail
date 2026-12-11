@@ -56,6 +56,21 @@ def read_notes(path):
     return lines
 
 
+def read_ui_columns(path):
+    """`## UI - *` columns written by scripts/ext-ui-check.py, kept verbatim so a regeneration does not drop them."""
+    if not os.path.exists(path):
+        return []
+    out, inside = [], False
+    for line in open(path, encoding="utf-8").read().splitlines():
+        if line.startswith("%% kanban:settings"):
+            break
+        if line.startswith("## "):
+            inside = line.startswith("## UI - ")
+        if inside:
+            out.append(line)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("results")
@@ -79,8 +94,12 @@ def main():
         counts[r["health"]] = counts.get(r["health"], 0) + 1
     summary = ", ".join(f"{k.lower()} {v}" for k, v in sorted(counts.items())) or "no results"
 
+    ui_cols = read_ui_columns(a.out)
     out = ["---", "kanban-plugin: board", "---", ""]
     for name in COLUMNS:
+        if name == "Notes" and ui_cols:
+            out.extend(ui_cols)
+            out.append("")
         out.append(f"## {name}")
         out.append("")
         out.extend(cols[name])
@@ -89,7 +108,7 @@ def main():
     out.append("```")
     out.append(json.dumps({
         "kanban-plugin": "board",
-        "list-collapse": [False] * len(COLUMNS),
+        "list-collapse": [False] * (len(COLUMNS) + sum(1 for l in ui_cols if l.startswith("## "))),
         "tag-sort": [],
         "date-format": "YYYY-MM-DD",
         "archive-with-date": True,
