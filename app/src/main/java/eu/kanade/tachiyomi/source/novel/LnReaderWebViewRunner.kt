@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
@@ -16,6 +17,9 @@ import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
+import java.io.IOException
 
 /**
  * Executes compiled LNReader v3.0.0 CommonJS plugins inside a headless Android WebView (V8)
@@ -113,7 +117,18 @@ class LnReaderWebViewRunner(
                         GET(url, headers = headers)
                     }
 
+                    val startedAt = System.nanoTime()
+                    logcat(LogPriority.DEBUG) { "LnReader bridge -> ${method.uppercase()} $url" }
                     client.newCall(request).execute().use { resp ->
+                        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+                        logcat(LogPriority.DEBUG) {
+                            "LnReader bridge <- ${resp.code} ${resp.request.url} in ${elapsedMs}ms " +
+                                "cf-mitigated=${resp.header("cf-mitigated")}"
+                        }
+                        if (resp.code == 403 && resp.header("cf-mitigated")?.contains("challenge", true) == true) {
+                            // A Cloudflare challenge page is not plugin content: fail the call so the UI shows an error
+                            deferred.completeExceptionally(IOException("Blocked by Cloudflare (challenge) at ${resp.request.url.host}"))
+                        }
                         val respHeaders = mutableMapOf<String, String>()
                         for (i in 0 until resp.headers.size) {
                             respHeaders[resp.headers.name(i).lowercase()] = resp.headers.value(i)
@@ -129,6 +144,7 @@ class LnReaderWebViewRunner(
                         )
                     }
                 } catch (e: Exception) {
+                    logcat(LogPriority.WARN) { "LnReader bridge failed for $url: ${e.javaClass.simpleName}: ${e.message}" }
                     json.encodeToString(
                         BridgeResponse(
                             ok = false,
@@ -192,8 +208,13 @@ class LnReaderWebViewRunner(
                 webView.loadDataWithBaseURL("https://localhost/", html, "text/html", "utf-8", null)
             }
 
-            return withTimeout(45_000L) {
-                deferred.await()
+            val startedAt = System.nanoTime()
+            return try {
+                withTimeout(CALL_TIMEOUT_MS) { deferred.await() }
+            } catch (e: TimeoutCancellationException) {
+                // A CancellationException is swallowed by the UI and leaves the spinner on; report a real error
+                logcat(LogPriority.WARN) { "LnReader call timed out after ${(System.nanoTime() - startedAt) / 1_000_000}ms: $callExpr" }
+                throw IOException("The novel source did not answer in ${CALL_TIMEOUT_MS / 1000}s", e)
             }
         } finally {
             withContext(Dispatchers.Main) {
@@ -202,5 +223,9 @@ class LnReaderWebViewRunner(
                 webView.destroy()
             }
         }
+    }
+
+    private companion object {
+        const val CALL_TIMEOUT_MS = 45_000L
     }
 }
