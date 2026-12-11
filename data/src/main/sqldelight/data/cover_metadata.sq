@@ -18,7 +18,7 @@ FROM cover_metadata;
 upsert:
 INSERT OR REPLACE INTO cover_metadata(
     source_type, entry_id, cover_key, dominant_color, vibrant_color, title_text_color, ratio
-) VALUES (?, ?, ?, ?, ?, ?, ?);
+) VALUES (:sourceType, :entryId, :coverKey, :dominantColor, :vibrantColor, :titleTextColor, :ratio);
 
 delete:
 DELETE FROM cover_metadata WHERE source_type = :sourceType AND entry_id = :entryId;
