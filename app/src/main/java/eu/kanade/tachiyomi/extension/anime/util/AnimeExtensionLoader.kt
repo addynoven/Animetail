@@ -12,6 +12,7 @@ import eu.kanade.domain.extension.anime.interactor.TrustAnimeExtension
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.AnimeSourceFactory
 import eu.kanade.tachiyomi.extension.anime.model.AnimeExtension
+import eu.kanade.tachiyomi.extension.util.ArchivePackageInfoCache
 import eu.kanade.tachiyomi.util.lang.Hash
 import eu.kanade.tachiyomi.util.storage.copyAndSetReadOnlyTo
 import kotlinx.coroutines.async
@@ -110,7 +111,9 @@ internal object AnimeExtensionLoader {
     fun uninstallPrivateExtension(context: Context, pkgName: String) {
         PRIVATE_EXTENSION_DIRS.forEach { dirName ->
             PRIVATE_EXTENSION_EXTENSIONS.forEach { ext ->
-                File(File(context.filesDir, dirName), "$pkgName.$ext").delete()
+                val file = File(File(context.filesDir, dirName), "$pkgName.$ext")
+                ArchivePackageInfoCache.remove(file)
+                file.delete()
             }
         }
     }
@@ -166,8 +169,9 @@ internal object AnimeExtensionLoader {
                 }
 
                 val path = it.absolutePath
-                pkgManager.getPackageArchiveInfo(path, PACKAGE_FLAGS)
-                    ?.also { pkg -> pkg.applicationInfo?.fixBasePaths(path) }
+                ArchivePackageInfoCache.get(pkgManager, it, PACKAGE_FLAGS) { pkg ->
+                    pkg.applicationInfo?.fixBasePaths(path)
+                }
             }
             .filter { isPackageAnExtension(it) }
             .map { AnimeExtensionInfo(packageInfo = it, isShared = false) }
@@ -242,13 +246,11 @@ internal object AnimeExtensionLoader {
         }
         val privateExtensionFile = privateExtensionFiles.firstOrNull { it.isFile }
         val privatePkg = if (privateExtensionFile != null) {
-            context.packageManager.getPackageArchiveInfo(
-                privateExtensionFile.absolutePath,
-                PACKAGE_FLAGS,
-            )
+            ArchivePackageInfoCache.get(context.packageManager, privateExtensionFile, PACKAGE_FLAGS) {
+                it.applicationInfo?.fixBasePaths(privateExtensionFile.absolutePath)
+            }
                 ?.takeIf { isPackageAnExtension(it) }
                 ?.let {
-                    it.applicationInfo?.fixBasePaths(privateExtensionFile.absolutePath)
                     AnimeExtensionInfo(
                         packageInfo = it,
                         isShared = false,

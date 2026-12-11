@@ -10,6 +10,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import dalvik.system.PathClassLoader
 import eu.kanade.domain.extension.manga.interactor.TrustMangaExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
+import eu.kanade.tachiyomi.extension.util.ArchivePackageInfoCache
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.Source
@@ -111,7 +112,9 @@ internal object MangaExtensionLoader {
     }
 
     fun uninstallPrivateExtension(context: Context, pkgName: String) {
-        File(getPrivateExtensionDir(context), "$pkgName.$PRIVATE_EXTENSION_EXTENSION").delete()
+        val file = File(getPrivateExtensionDir(context), "$pkgName.$PRIVATE_EXTENSION_EXTENSION")
+        ArchivePackageInfoCache.remove(file)
+        file.delete()
     }
 
     fun getArchivePackageInfo(context: Context, file: File): PackageInfo? {
@@ -161,8 +164,9 @@ internal object MangaExtensionLoader {
                 }
 
                 val path = it.absolutePath
-                pkgManager.getPackageArchiveInfo(path, PACKAGE_FLAGS)
-                    ?.apply { applicationInfo?.fixBasePaths(path) }
+                ArchivePackageInfoCache.get(pkgManager, it, PACKAGE_FLAGS) { pkg ->
+                    pkg.applicationInfo?.fixBasePaths(path)
+                }
             }
             ?.filter { isPackageAnExtension(it) }
             ?.map { MangaExtensionInfo(packageInfo = it, isShared = false) }
@@ -236,13 +240,11 @@ internal object MangaExtensionLoader {
             "$pkgName.$PRIVATE_EXTENSION_EXTENSION",
         )
         val privatePkg = if (privateExtensionFile.isFile) {
-            context.packageManager.getPackageArchiveInfo(
-                privateExtensionFile.absolutePath,
-                PACKAGE_FLAGS,
-            )
+            ArchivePackageInfoCache.get(context.packageManager, privateExtensionFile, PACKAGE_FLAGS) {
+                it.applicationInfo?.fixBasePaths(privateExtensionFile.absolutePath)
+            }
                 ?.takeIf { isPackageAnExtension(it) }
                 ?.let {
-                    it.applicationInfo?.fixBasePaths(privateExtensionFile.absolutePath)
                     MangaExtensionInfo(
                         packageInfo = it,
                         isShared = false,
