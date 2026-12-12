@@ -18,17 +18,19 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
-# --- Fork guard (docs/RULES.md rule 13): this PC is a live production server and must NEVER build
-# this repo. Build and test on the Mac with scripts/mac-dev-install.sh --build-only.
-# Only a human may override: ALLOW_PC_BUILD=1 (guarded local build) or ALLOW_UNSAFE_GRADLE=1.
+# --- Fork guard (docs/RULES.md rule 13): this PC is a live production server. Build mode is in
+# ~/.config/neonmanga-build-mode: "pc" routes builds through scripts/safe-build.sh (lock, heat guard);
+# "mac" (or a missing file) refuses and builds go to the Mac with scripts/mac-dev-install.sh --build-only.
+# Humans only overrides: ALLOW_PC_BUILD=1 (guarded local build in mac mode) or ALLOW_UNSAFE_GRADLE=1.
 if [ -z "$SAFE_GRADLE" ] && [ -z "$CI" ] && [ -z "$ALLOW_UNSAFE_GRADLE" ]; then
   case "$1" in
     --stop|--version|-v|--help|-h|--status) ;;
     *)
       _sb_dir=$( cd "$( dirname "$0" )" && pwd -P )
       if [ -x "$_sb_dir/scripts/safe-build.sh" ]; then
-        if [ "$ALLOW_PC_BUILD" = "1" ]; then exec "$_sb_dir/scripts/safe-build.sh" "$@"; fi
-        echo "[gradlew] REFUSED: do not build on this PC (live production server, docs/RULES.md rule 13)." >&2
+        _sb_mode=$( tr -d '[:space:]' < "${NEONMANGA_BUILD_MODE_FILE:-$HOME/.config/neonmanga-build-mode}" 2>/dev/null )
+        if [ "$_sb_mode" = "pc" ] || [ "$ALLOW_PC_BUILD" = "1" ]; then exec "$_sb_dir/scripts/safe-build.sh" "$@"; fi
+        echo "[gradlew] REFUSED: build mode is \"mac\" (~/.config/neonmanga-build-mode): do not build on this PC (docs/RULES.md rule 13)." >&2
         echo "Build and test on the Mac from your worktree root:" >&2
         echo "  scripts/mac-dev-install.sh --build-only --task :app:assembleDebug" >&2
         echo "  scripts/mac-dev-install.sh --build-only --task \":app:testDebugUnitTest :domain:test\"" >&2

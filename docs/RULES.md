@@ -44,20 +44,26 @@ Package `com.neonmanga.app`. Architecture and build commands are in `CLAUDE.md`.
     under Settings → Power-user.
 11. When porting from SY/Komikku/J2K, read their source, not their README.
 12. Update `docs/feature-decisions.md` and `todo.md` when shipping a feature.
-13. **This PC is a live production server and must never build this repo** (owner rule,
-    2026-12-12: a build drove the CPU to 101C). Never run Gradle here: not `./gradlew`, not
-    `scripts/safe-build.sh`, not `safe-gradle`, not `scripts/dev-install.sh`. All of them refuse
-    (a system-wide init script and `~/.local/bin/safe-gradle` block it too). `ALLOW_PC_BUILD=1`
-    is a human-only override; agents must never use it.
-    Build and test only on the Mac (neon@macbook-air), from your worktree root:
-    `scripts/mac-dev-install.sh --build-only --task :app:assembleDebug`, or
-    `scripts/mac-dev-install.sh --build-only --task ":app:testDebugUnitTest :domain:test"`.
-    It rsyncs the worktree to the Mac, builds there through `scripts/mac-build.sh` (one build at
-    a time, RAM-guarded, no daemon), then copies the APK back to
-    `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` (or the test reports to
+13. **Builds follow one switch: the file `~/.config/neonmanga-build-mode`, containing `pc` or
+    `mac` (a missing file means `mac`).** This PC is a live production server (a build drove the
+    CPU to 101C on 2026-12-12), so the owner flips the switch; agents never edit the file and never
+    use `ALLOW_PC_BUILD=1` (human-only override). `scripts/safe-build.sh`, the `./gradlew`
+    wrapper routing, `scripts/dev-install.sh`, `~/.local/bin/safe-gradle` and the system-wide init
+    script all read it.
+    **`pc` mode (current):** build from your worktree root with
+    `scripts/safe-build.sh :app:assembleDebug` (or `":app:testDebugUnitTest :domain:test"`).
+    One build at a time machine-wide (a lock; later builds queue), never in parallel workers.
+    Heat protection: cores 0-5 only, `--max-workers=2`, no daemon, 3 GB heap, low priority, needs
+    4.5 GB free RAM, and it will not start above 75C: it waits up to 2 minutes for the CPU to
+    cool, then exits 78 (wait and retry, do not bypass). Nothing kills a running build.
+    **`mac` mode:** all of those refuse (exit 77). Build and test on the Mac (neon@macbook-air)
+    with `scripts/mac-dev-install.sh --build-only --task :app:assembleDebug` (or
+    `--task ":app:testDebugUnitTest :domain:test"`). It rsyncs the worktree to the Mac, builds
+    there through `scripts/mac-build.sh` (one at a time, RAM-guarded, no daemon), then copies the
+    APK back to `app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` (or the test reports to
     `<module>/build/reports/tests`). Last stdout line: `DONE <path> <sha>` or
     `ERROR <CODE> <reason>`. A cold Mac build takes ~20 minutes, a warm one a few.
-    Never install on the Mac emulator (plain `scripts/mac-dev-install.sh` without
+    In either mode: never install on an emulator (plain `scripts/mac-dev-install.sh` without
     `--build-only`, adb to the Mac) unless the owner says it is free; it may be running a long
     UI check. Batch work and build once; never start parallel workers that each build.
     History: on 2026-12-10 two workers built at once and spawned four 4 GB Gradle daemons, and

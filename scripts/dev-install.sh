@@ -112,8 +112,10 @@ first_error() {
 }
 
 run_build() {
-  if [ "${ALLOW_PC_BUILD:-}" != "1" ]; then
-    fail BUILD_FAILED "do not build on this PC (live production server). Run: scripts/mac-dev-install.sh --build-only --task $TASK (builds on the Mac, copies the APK back, no emulator). See docs/RULES.md rule 13"
+  local mode
+  mode="$(tr -d '[:space:]' <"${NEONMANGA_BUILD_MODE_FILE:-$HOME/.config/neonmanga-build-mode}" 2>/dev/null || true)"
+  if [ "$mode" != "pc" ] && [ "${ALLOW_PC_BUILD:-}" != "1" ]; then
+    fail BUILD_FAILED "build mode is mac (~/.config/neonmanga-build-mode): do not build on this PC. Run: scripts/mac-dev-install.sh --build-only --task $TASK (builds on the Mac, copies the APK back, no emulator). See docs/RULES.md rule 13"
   fi
   mkdir -p "$REPO/build"
   say "building $TASK through scripts/safe-build.sh (log: $LOG); this can queue behind another build"
@@ -123,6 +125,7 @@ run_build() {
     0) ;;
     75) fail BUILD_FAILED "safe-build gave up waiting for the build lock (exit 75); retry later (full log: $LOG)" ;;
     76) fail BUILD_FAILED "safe-build refused: under 4.5 GB RAM free (exit 76); free memory, then retry (full log: $LOG)" ;;
+    78) fail BUILD_FAILED "safe-build refused: CPU stayed above 75C for 2 minutes (exit 78); let it cool, then retry (full log: $LOG)" ;;
     *) fail BUILD_FAILED "$(first_error) (exit $rc, full log: $LOG); fix the first error and rerun" ;;
   esac
   [ -f "$APK" ] || fail NO_APK "build finished but $APK_REL is missing; check the task (full log: $LOG)"
