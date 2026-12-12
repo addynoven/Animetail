@@ -158,3 +158,12 @@ Built and unit tested, **not yet tested on a device**. Settings > Advanced > "Te
 | Results | Counts per class, list grouped Working / Slow / Cloudflare / Broken (includes not loadable) / Skipped with filter chips, search, detail dialog. |
 | Report | "Share report" sends `ext-health-report.md` + `.json` (app version, Android API level, extension package/version/class/failing stage/error with URL queries and local paths removed; no library, history, device model or identifiers). "Report to developers" opens a prefilled GitHub new-issue page on `addynoven/NeonManga` (label `extension-health`, counts and the broken/slow list cut to 7000 URL characters); the user attaches the shared files and presses Submit. Nothing is uploaded automatically. **Issues must be enabled on the repository** for this to work. |
 | Code | Core in `app/src/main/.../extension/health/` (ships in every build). The adb receiver, the installer and `scripts/ext-health.sh` support stay in `app/src/debug` (debug builds only). |
+
+## Recommendations open like in Komikku
+
+| | |
+|---|---|
+| Suggestions row | Already loaded in the background when the entry opens, ordered like Komikku (extension, exact title, original title, longest keyword, fewest results). Each suggestion is saved as a local entry as soon as it is found (Komikku's `networkToLocalManga`), so a tap only opens it. The extension's own related titles stay tier 1, then the providers, keyword search last. |
+| Tracker recommendations (AniList, Jikan, Kitsu, MangaUpdates) | Providers and cache are ours. A tap runs Komikku's smart search (cleaned title, then longest words, best similarity at 0.4 or more) in the source of the open entry (same media type only) and opens the match. No match, an error, or no usable source: a toast and the "Find in another source" list. A long press opens that list at once. |
+| Code | `ui/browse/smartsearch/` (screens and the route rules), routes `FindInSourceRoute` and `SmartSearchRoute`; the search engine is the migration's (`mihon/feature/migration/list/search`). |
+| Not copied | Komikku's per-provider recommendation rows and its expand/overflow preferences: the section toggles under Settings already do that job here. |
