@@ -20,10 +20,10 @@ class DefaultSourcesTest {
     fun `shipped asset parses and keeps the owner order`() {
         val text = File("src/main/assets/default-sources.json").readText()
         val c = DefaultSourcesConfig.parse(text, 1)!!
-        assertEquals(listOf("mangafire", "mangakakalot", "mangadex"), c.entries("manga").map { it.id })
-        assertEquals(listOf("anikoto", "reanime", "gogoanime"), c.entries("anime").map { it.id })
-        assertTrue(c.entries("movies").isNotEmpty())
-        assertEquals("royalroad", c.entries("novels").first().id)
+        assertEquals(listOf("mangadot", "mangafire", "atsumaru"), c.entries("manga").map { it.id })
+        assertEquals(listOf("reanime", "anipm", "kickassanime"), c.entries("anime").map { it.id })
+        assertTrue(c.entries("movies").isEmpty())
+        assertTrue(c.entries("novels").isEmpty())
     }
 
     @Test
