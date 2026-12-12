@@ -175,7 +175,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
         FindInSourceScreen(route.title, route.anime)
     }
     entry<SmartSearchRoute> { route ->
-        SmartSearchScreen(route.sourceId, route.title, route.anime)
+        SmartSearchScreen(route.sourceId, route.title, route.anime, route.fallbackToPicker)
     }
     entry<MangaExtensionDetailsRoute> { route ->
         MangaExtensionDetailsScreen(route.pkgName)
@@ -310,7 +310,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
         LibraryUpdateErrorScreen()
     }
     entry<RecommendsRoute> { route ->
-        RecommendsScreen(title = route.title, isManga = route.isManga)
+        RecommendsScreen(title = route.title, isManga = route.isManga, sourceId = route.sourceId)
     }
     entry<NetworkStreamRoute> {
         NetworkStreamScreen()

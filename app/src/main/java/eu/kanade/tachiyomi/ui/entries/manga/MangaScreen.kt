@@ -48,6 +48,8 @@ import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialog
 import eu.kanade.tachiyomi.ui.browse.manga.migration.search.MigrateMangaDialogScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSearchEvent
+import eu.kanade.tachiyomi.ui.browse.smartsearch.recommendationLongPressRoute
+import eu.kanade.tachiyomi.ui.browse.smartsearch.recommendationTapRoute
 import eu.kanade.tachiyomi.ui.category.CategoriesShowMangaEvent
 import eu.kanade.tachiyomi.ui.home.TabEvent
 import eu.kanade.tachiyomi.ui.home.TopLevelRoute
@@ -63,7 +65,6 @@ import eu.kanade.domain.ui.model.AppMode
 import mihon.app.di.appGraph
 import mihon.core.navigation.BrowseMangaSourceRoute
 import mihon.core.navigation.CategoryRoute
-import mihon.core.navigation.FindInSourceRoute
 import mihon.core.navigation.GlobalMangaSearchRoute
 import mihon.core.navigation.HomeRoute
 import mihon.core.navigation.LocalAssistUrl
@@ -434,13 +435,17 @@ private fun MangaDetailContent(
             navigator.push(GlobalMangaSearchRoute(relatedManga.title))
         },
         onRelatedMediaClick = { media ->
-            // A provider's title has no entry yet: pick a source, the title is looked up there (as in Komikku).
-            // Anime adaptations are looked up in the anime sources.
+            // A provider's title has no entry yet: it is looked up in this entry's source, and the user picks
+            // another source only when that finds nothing. Anime adaptations are looked up in the anime sources.
+            val anime = media.kind == RelatedKind.ADAPTATION && media.isAnime
             navigator.push(
-                FindInSourceRoute(
-                    title = media.title,
-                    anime = media.kind == RelatedKind.ADAPTATION && media.isAnime,
-                ),
+                recommendationTapRoute(media.title, anime, entryAnime = false, entrySourceId = successState.manga.source),
+            )
+        },
+        onRelatedMediaLongClick = { media ->
+            // Long press: choose the source yourself.
+            navigator.push(
+                recommendationLongPressRoute(media.title, anime = media.kind == RelatedKind.ADAPTATION && media.isAnime),
             )
         },
         onRefreshRelatedClick = { viewModel.loadRelatedTitles(forceRefresh = true) },

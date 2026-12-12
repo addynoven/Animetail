@@ -38,8 +38,6 @@ import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.app.di.appGraph
 import mihon.core.navigation.AnimeRoute
-import mihon.core.navigation.BrowseAnimeSourceRoute
-import mihon.core.navigation.BrowseMangaSourceRoute
 import mihon.core.navigation.GlobalAnimeSearchRoute
 import mihon.core.navigation.GlobalMangaSearchRoute
 import mihon.core.navigation.LocalNavigator
@@ -57,8 +55,9 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 /*
  * Recommendations that come from a tracker have only a title. As in Komikku (exh/recs/RecommendsScreen.kt,
- * exh/ui/smartsearch (SmartSearchScreen), SourcesTab.kt; Apache License 2.0), a tap lists the sources to pick one, then looks the
- * title up in that single source and opens the best match.
+ * exh/ui/smartsearch (SmartSearchScreen), SourcesTab.kt; Apache License 2.0), the title is looked up in one source
+ * and the best match opens. A tap searches the source of the open entry (a long press lists the sources to pick
+ * one, as Komikku always does) and lists the sources only when that finds nothing.
  */
 
 /** "Find in another source": the source list, a tap searches the title in that source. */
@@ -123,7 +122,7 @@ private sealed interface SmartSearchResult {
  * with the title, so the user can look for it by hand.
  */
 @Composable
-fun SmartSearchScreen(sourceId: Long, title: String, anime: Boolean) {
+fun SmartSearchScreen(sourceId: Long, title: String, anime: Boolean, fallbackToPicker: Boolean = false) {
     val navigator = LocalNavigator.current
     val context = LocalContext.current
     var result by remember(sourceId, title, anime) { mutableStateOf<SmartSearchResult?>(null) }
@@ -159,9 +158,7 @@ fun SmartSearchScreen(sourceId: Long, title: String, anime: Boolean) {
                         TLMR.strings.automatic_search_error
                     },
                 )
-                navigator.replace(
-                    if (anime) BrowseAnimeSourceRoute(sourceId, title) else BrowseMangaSourceRoute(sourceId, title),
-                )
+                navigator.replace(smartSearchFallbackRoute(sourceId, title, anime, fallbackToPicker))
             }
         }
     }

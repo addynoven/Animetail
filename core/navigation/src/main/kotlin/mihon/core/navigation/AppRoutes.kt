@@ -35,6 +35,8 @@ data object LibraryUpdateErrorRoute : NavKey
 data class RecommendsRoute(
     val title: String,
     val isManga: Boolean,
+    /** The source of the entry the screen was opened from; a tapped recommendation is looked up there first. */
+    val sourceId: Long? = null,
 ) : NavKey
 
 @Serializable
@@ -98,9 +100,17 @@ data class BrowseMangaSourceRoute(
 @Serializable
 data class FindInSourceRoute(val title: String, val anime: Boolean) : NavKey
 
-/** Searches [title] in one source and opens the best match, or that source's browse screen with the title. */
+/**
+ * Searches [title] in one source and opens the best match. With no match: that source's browse screen with the
+ * title, or the source list ([FindInSourceRoute]) when [fallbackToPicker] is set.
+ */
 @Serializable
-data class SmartSearchRoute(val sourceId: Long, val title: String, val anime: Boolean) : NavKey
+data class SmartSearchRoute(
+    val sourceId: Long,
+    val title: String,
+    val anime: Boolean,
+    val fallbackToPicker: Boolean = false,
+) : NavKey
 
 @Serializable
 data class MangaExtensionDetailsRoute(val pkgName: String) : NavKey

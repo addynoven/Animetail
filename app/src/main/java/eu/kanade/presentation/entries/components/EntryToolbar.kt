@@ -73,6 +73,8 @@ fun EntryToolbar(
     isManga: Boolean,
     modifier: Modifier = Modifier,
     entryId: Long? = null,
+    /** The source of the open entry: a recommendation is looked up there first. */
+    sourceId: Long? = null,
     castConnected: Boolean = false,
     onClickCast: (() -> Unit)? = null,
 ) {
@@ -263,7 +265,7 @@ fun EntryToolbar(
                     add(
                         AppBar.OverflowAction(
                             title = stringResource(TLMR.strings.label_recommendations),
-                            onClick = { navigator.push(RecommendsRoute(title = title, isManga = isManga)) },
+                            onClick = { navigator.push(RecommendsRoute(title = title, isManga = isManga, sourceId = sourceId)) },
                         ),
                     )
                     if (entryId != null && onClickEditCategory != null) {
