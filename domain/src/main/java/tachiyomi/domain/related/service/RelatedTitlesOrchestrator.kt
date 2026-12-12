@@ -1,5 +1,8 @@
 package tachiyomi.domain.related.service
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import tachiyomi.domain.related.RelatedCachePolicy
 import tachiyomi.domain.related.model.RelatedQuery
 import tachiyomi.domain.related.model.RelatedTitles
@@ -7,22 +10,27 @@ import tachiyomi.domain.related.model.RelatedWant
 import tachiyomi.domain.related.repository.RelatedTitlesStore
 
 /**
- * Decides which service answers which section, so the cheap and exact ones go first and nothing runs
- * when an upper tier already gave data.
+ * Asks the services for the order and the recommendations of one entry. The tiers do not wait for each other and
+ * none of them is skipped because another one answered; one that fails or times out just gives nothing.
  *
  * Watch order, first that yields a chain:
  * 1. the extension's own relations;
  * 2. the providers (AniList, Jikan, Kitsu, MangaUpdates, in that order). Keyword search never contributes: it cannot
  *    give an order. The adaptations come with the order, from the first provider that has any.
  *
- * Recommendations, first non-empty tier:
+ * Recommendations, all four at once, shown in this order:
  * 1. the extension (typed "Recommendations" groups and the source website's suggestions);
- * 2. the providers;
- * 3. keyword search in the source, the last resort.
+ * 2. keyword search in the same source (the title, the original title and their words);
+ * 3. a genre search in the same source, with the extension's own genre filter;
+ * 4. the providers (titles only; a tap looks them up in the source).
  *
  * The providers' answer is cached ([RelatedCachePolicy]); a fresh cache costs no request at all. Entry
  * kinds (anime, manga, novel) differ only in their [store] and providers, [L] is the entry type the UI shows
- * for what the extension and the keyword search return.
+ * for what the extension and the source searches return.
+ *
+ * The extension, the keyword search and the genre search all hit the same website at once. The keyword search
+ * already sends one request per word, so a site that limits requests can answer some with an error; each tier
+ * absorbs that on its own.
  */
 class RelatedTitlesOrchestrator<L>(
     private val providers: List<RelatedProvider>,
@@ -39,10 +47,12 @@ class RelatedTitlesOrchestrator<L>(
         val sections: RelatedWant = RelatedWant.ALL,
         /** Tier 1 of the order: the extension gave prequels, sequels or the like. */
         val extensionHasOrder: Boolean,
-        /** Tier 1 of the recommendations. Only called once, first. */
+        /** Tier 1 of the recommendations. Only called once. */
         val extensionRecommendations: suspend () -> List<L>,
-        /** The last tier of the recommendations, `null` when the user turned it off. Called at most once. */
+        /** Tier 2 of the recommendations, `null` when the user turned it off. Called at most once. */
         val keywordSearch: (suspend () -> List<L>)?,
+        /** Tier 3 of the recommendations, `null` when the source has no usable genre filter. Called at most once. */
+        val genreSearch: (suspend () -> List<L>)? = null,
     )
 
     class Result<L>(
@@ -50,29 +60,38 @@ class RelatedTitlesOrchestrator<L>(
         val titles: RelatedTitles,
         val extensionRecommendations: List<L>,
         val keywordRecommendations: List<L>,
+        val genreRecommendations: List<L> = emptyList(),
     )
 
-    suspend fun run(request: Request<L>): Result<L> {
-        val extensionRecommendations = when {
-            request.sections.recommendations -> request.extensionRecommendations()
-            else -> emptyList()
-        }
-        val want = RelatedWant(
-            order = request.sections.order && !request.extensionHasOrder,
-            recommendations = request.sections.recommendations && extensionRecommendations.isEmpty(),
-        )
+    suspend fun run(request: Request<L>): Result<L> = coroutineScope {
+        val recommendations = request.sections.recommendations
+        val extension = async { if (recommendations) guarded { request.extensionRecommendations() } else emptyList() }
+        val keyword = async { request.keywordSearch?.takeIf { recommendations }?.let { guarded(it) }.orEmpty() }
+        val genre = async { request.genreSearch?.takeIf { recommendations }?.let { guarded(it) }.orEmpty() }
 
-        val titles = if (want.any && providers.isNotEmpty()) providerTitles(request, want) else RelatedTitles.EMPTY
-
-        val recommendationsFilled = extensionRecommendations.isNotEmpty() || titles.recommendations.isNotEmpty()
-        val keywordSearch = request.keywordSearch
-        val keyword = if (request.sections.recommendations && !recommendationsFilled && keywordSearch != null) {
-            keywordSearch()
-        } else {
-            emptyList()
+        val want = RelatedWant(order = request.sections.order && !request.extensionHasOrder, recommendations = recommendations)
+        val titles = async {
+            if (want.any && providers.isNotEmpty()) {
+                guarded({ providerTitles(request, want) }, RelatedTitles.EMPTY)
+            } else {
+                RelatedTitles.EMPTY
+            }
         }
-        return Result(titles, extensionRecommendations, keyword)
+        Result(titles.await(), extension.await(), keyword.await(), genre.await())
     }
+
+    /** A tier that throws gives nothing and does not stop the others. */
+    private suspend fun <T> guarded(block: suspend () -> T, fallback: T): T {
+        return try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            fallback
+        }
+    }
+
+    private suspend fun guarded(block: suspend () -> List<L>): List<L> = guarded(block, emptyList())
 
     private suspend fun providerTitles(request: Request<L>, want: RelatedWant): RelatedTitles {
         val entryId = request.query.entryId

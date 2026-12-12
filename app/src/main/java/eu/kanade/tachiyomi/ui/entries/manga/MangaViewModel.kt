@@ -379,8 +379,22 @@ class MangaViewModel(
             updateSuccessState { it.copy(isRelatedMangasFetched = false) }
             try {
                 val outcome = syncRelatedTitles.await(state.manga, state.source, forceRefresh)
+                // As in Komikku: the suggestions are saved as local entries right away, so a tap just opens one.
                 val groups = outcome.sourceSuggestions
-                    .map { (keyword, mangas) -> RelatedManga.Success(keyword, mangas) }
+                    .map { (keyword, mangas) ->
+                        val local = mangas.distinctBy { it.url }.map { networkToLocalManga.getLocal(it) }
+                        RelatedManga.Success(keyword, local)
+                    }
+                    // Last, the genre search; the UI shows the groups in Komikku's order, this one after the keywords.
+                    .let { found ->
+                        if (outcome.genreSuggestions.isEmpty()) {
+                            found
+                        } else {
+                            val local = outcome.genreSuggestions.distinctBy { it.url }
+                                .map { networkToLocalManga.getLocal(it) }
+                            found + RelatedManga.Success("", local, isGenre = true)
+                        }
+                    }
                 updateSuccessState { it.copy(relatedMangaCollection = groups) }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
@@ -1501,7 +1515,7 @@ class MangaViewModel(
 
             /** The keyword search produced the Recommendations: "More like these..." has its sections to show. */
             val hasKeywordRecommendations: Boolean = relatedMangaCollection.orEmpty()
-                .any { it is RelatedManga.Success && it.keyword.isNotEmpty() && !it.isEmpty }
+                .any { it is RelatedManga.Success && (it.keyword.isNotEmpty() || it.isGenre) && !it.isEmpty }
             // KMK <--
 
             val isAnySelected by lazy {
@@ -1595,6 +1609,8 @@ sealed interface RelatedManga {
     data class Success(
         val keyword: String,
         val mangaList: List<Manga>,
+        /** What the extension's genre filter found (shown after the keyword groups). */
+        val isGenre: Boolean = false,
     ) : RelatedManga {
         val isEmpty: Boolean
             get() = mangaList.isEmpty()
@@ -1617,12 +1633,13 @@ sealed interface RelatedManga {
             val loading = filterIsInstance<Loading>()
             val title = manga.title.lowercase()
             val ogTitle = manga.ogTitle.lowercase()
-            return success.filter { it.keyword.isEmpty() } +
+            return success.filter { it.keyword.isEmpty() && !it.isGenre } +
                 success.filter { it.keyword.lowercase() == title } +
                 success.filter { it.keyword.lowercase() == ogTitle && ogTitle != title } +
                 success.filter { it.keyword.isNotEmpty() && it.keyword.lowercase() !in listOf(title, ogTitle) }
                     .sortedByDescending { it.keyword.length }
                     .sortedBy { it.mangaList.size } +
+                success.filter { it.isGenre } +
                 loading
         }
 
@@ -1639,10 +1656,7 @@ sealed interface RelatedManga {
                             null
                         }
                     }
-                    Success(
-                        relatedManga.keyword,
-                        stripedList,
-                    )
+                    relatedManga.copy(mangaList = stripedList)
                 } else {
                     relatedManga
                 }

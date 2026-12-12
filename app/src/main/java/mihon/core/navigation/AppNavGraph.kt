@@ -3,6 +3,8 @@ package mihon.core.navigation
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import eu.kanade.presentation.entries.RecommendsScreen
+import eu.kanade.tachiyomi.ui.browse.smartsearch.FindInSourceScreen
+import eu.kanade.tachiyomi.ui.browse.smartsearch.SmartSearchScreen
 import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
 import eu.kanade.presentation.more.LibraryUpdateErrorScreen
 import eu.kanade.presentation.more.settings.screen.DiscordAccountsScreen
@@ -169,6 +171,12 @@ fun EntryProviderScope<NavKey>.appEntries() {
             BrowseMangaSourceScreen(route.sourceId, route.listingQuery)
         }
     }
+    entry<FindInSourceRoute> { route ->
+        FindInSourceScreen(route.title, route.anime)
+    }
+    entry<SmartSearchRoute> { route ->
+        SmartSearchScreen(route.sourceId, route.title, route.anime, route.fallbackToPicker)
+    }
     entry<MangaExtensionDetailsRoute> { route ->
         MangaExtensionDetailsScreen(route.pkgName)
     }
@@ -302,7 +310,7 @@ fun EntryProviderScope<NavKey>.appEntries() {
         LibraryUpdateErrorScreen()
     }
     entry<RecommendsRoute> { route ->
-        RecommendsScreen(title = route.title, isManga = route.isManga)
+        RecommendsScreen(title = route.title, isManga = route.isManga, sourceId = route.sourceId)
     }
     entry<NetworkStreamRoute> {
         NetworkStreamScreen()

@@ -132,6 +132,7 @@ fun MangaScreen(
     onRelatedMangaClick: (Manga) -> Unit,
     onRelatedMangaLongClick: (Manga) -> Unit,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
     onRefreshRelatedClick: () -> Unit,
     // KMK <--
 
@@ -202,6 +203,7 @@ fun MangaScreen(
             onRelatedMangaClick = onRelatedMangaClick,
             onRelatedMangaLongClick = onRelatedMangaLongClick,
             onRelatedMediaClick = onRelatedMediaClick,
+            onRelatedMediaLongClick = onRelatedMediaLongClick,
             onRefreshRelatedClick = onRefreshRelatedClick,
             // KMK <--
             onMultiBookmarkClicked = onMultiBookmarkClicked,
@@ -252,6 +254,7 @@ fun MangaScreen(
             onRelatedMangaClick = onRelatedMangaClick,
             onRelatedMangaLongClick = onRelatedMangaLongClick,
             onRelatedMediaClick = onRelatedMediaClick,
+            onRelatedMediaLongClick = onRelatedMediaLongClick,
             onRefreshRelatedClick = onRefreshRelatedClick,
             // KMK <--
             onMultiBookmarkClicked = onMultiBookmarkClicked,
@@ -314,6 +317,7 @@ private fun MangaScreenSmallImpl(
     onRelatedMangaClick: (Manga) -> Unit,
     onRelatedMangaLongClick: (Manga) -> Unit,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
     onRefreshRelatedClick: () -> Unit,
     // KMK <--
 
@@ -398,6 +402,7 @@ private fun MangaScreenSmallImpl(
                 titleAlphaProvider = { titleAlpha },
                 backgroundAlphaProvider = { backgroundAlpha },
                 isManga = true,
+                sourceId = state.manga.source,
                 onClickRefreshRelated = onRefreshRelatedClick,
                 entryId = state.manga.id,
             )
@@ -533,6 +538,7 @@ private fun MangaScreenSmallImpl(
                             onRelatedClick = onRelatedMangaClick,
                             onRelatedLongClick = onRelatedMangaLongClick,
                             onRelatedMediaClick = onRelatedMediaClick,
+                            onRelatedMediaLongClick = onRelatedMediaLongClick,
                             onSeeAll = onRelatedMangasScreenClick.takeIf { state.hasKeywordRecommendations },
                         )
                     }
@@ -618,6 +624,7 @@ fun MangaScreenLargeImpl(
     onRelatedMangaClick: (Manga) -> Unit,
     onRelatedMangaLongClick: (Manga) -> Unit,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
     onRefreshRelatedClick: () -> Unit,
     // KMK <--
 
@@ -694,6 +701,7 @@ fun MangaScreenLargeImpl(
                 titleAlphaProvider = { 1f },
                 backgroundAlphaProvider = { 1f },
                 isManga = true,
+                sourceId = state.manga.source,
                 onClickRefreshRelated = onRefreshRelatedClick,
                 entryId = state.manga.id,
             )
@@ -802,6 +810,7 @@ fun MangaScreenLargeImpl(
                             onRelatedClick = onRelatedMangaClick,
                             onRelatedLongClick = onRelatedMangaLongClick,
                             onRelatedMediaClick = onRelatedMediaClick,
+                            onRelatedMediaLongClick = onRelatedMediaLongClick,
                             onSeeAll = onRelatedMangasScreenClick.takeIf { state.hasKeywordRecommendations },
                         )
                         // KMK <--

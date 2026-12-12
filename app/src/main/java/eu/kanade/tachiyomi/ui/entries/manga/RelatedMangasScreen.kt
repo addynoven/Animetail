@@ -168,10 +168,10 @@ fun RelatedMangasContent(
                     span = { GridItemSpan(maxLineSpan) },
                 ) {
                     RelatedAnimeTitle(
-                        title = if (relatedManga.keyword.isNotBlank()) {
-                            stringResource(TLMR.strings.related_mangas_more)
-                        } else {
-                            stringResource(TLMR.strings.related_mangas_website_suggestions)
+                        title = when {
+                            relatedManga.isGenre -> stringResource(TLMR.strings.related_mangas_same_genres)
+                            relatedManga.keyword.isNotBlank() -> stringResource(TLMR.strings.related_mangas_more)
+                            else -> stringResource(TLMR.strings.related_mangas_website_suggestions)
                         },
                         showArrow = relatedManga.keyword.isNotBlank(),
                         subtitle = null,

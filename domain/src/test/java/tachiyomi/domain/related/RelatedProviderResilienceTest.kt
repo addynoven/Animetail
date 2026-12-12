@@ -78,7 +78,7 @@ class RelatedProviderResilienceTest {
     // --- falling through ---
 
     @Test
-    fun `AniList throws and Jikan answers, the keyword search is not called`() = runTest {
+    fun `AniList throws and Jikan answers, the keyword search runs anyway`() = runTest {
         val anilist = Fake("anilist", fails = true)
         val jikan = Fake("jikan", answer = RelatedTitles(chain = order.chain, recommendations = recs.recommendations))
         val store = MemoryTitlesStore()
@@ -90,7 +90,7 @@ class RelatedProviderResilienceTest {
         result.titles.recommendations.size shouldBe 1
         anilist.fetches shouldBe 1
         jikan.fetches shouldBe 1
-        keyword.calls shouldBe 0
+        keyword.calls shouldBe 1
         store.writes shouldBe 1
     }
 
@@ -108,7 +108,7 @@ class RelatedProviderResilienceTest {
     }
 
     @Test
-    fun `when every provider fails the old cached answer is kept and the keyword search stays out`() = runTest {
+    fun `when every provider fails the old cached answer is kept and the keyword search still runs`() = runTest {
         val store = MemoryTitlesStore()
         store.titles[1] = RelatedTitles(chain = order.chain, recommendations = recs.recommendations)
         store.expiresAt[1] = 10
@@ -118,7 +118,7 @@ class RelatedProviderResilienceTest {
             .run(request(keyword, now = 1000))
 
         result.titles.recommendations.size shouldBe 1
-        keyword.calls shouldBe 0
+        keyword.calls shouldBe 1
         store.writes shouldBe 0
     }
 

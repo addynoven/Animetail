@@ -54,6 +54,10 @@
     <string name="action_reorder_items">Reorder items</string>
     <string name="label_recommendations">Recommendations</string>
     <string name="recommendations_empty">No recommendations found</string>
+    <string name="find_in_another_source">Find in another source</string>
+    <string name="searching_source">Searching source…</string>
+    <string name="could_not_find_entry">Could not find the entry in this source</string>
+    <string name="automatic_search_error">The automatic search failed</string>
     <string name="action_merge">Merge entries</string>
     <string name="merge_entries_search_hint">Search library...</string>
 
@@ -400,6 +404,7 @@
     <string name="pref_source_related_mangas_summary">Show source-website's Suggestions while viewing entry</string>
     <string name="related_mangas_website_suggestions">Website Suggestions</string>
     <string name="related_mangas_more">More like these...</string>
+    <string name="related_mangas_same_genres">Same genres</string>
     <string name="saved_searches_add_feed">Saved Searches (Hold to add to Feed)</string>
     <string name="saved_searches_delete">Saved Searches (Hold to delete)</string>
     <string name="action_display_comfortable_grid_panorama">Panorama comfortable grid</string>

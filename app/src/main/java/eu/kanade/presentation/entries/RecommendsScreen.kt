@@ -1,6 +1,7 @@
 package eu.kanade.presentation.entries
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,6 +26,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.tachiyomi.ui.browse.smartsearch.recommendationLongPressRoute
+import eu.kanade.tachiyomi.ui.browse.smartsearch.recommendationTapRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -34,8 +37,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import mihon.core.navigation.GlobalAnimeSearchRoute
-import mihon.core.navigation.GlobalMangaSearchRoute
 import mihon.core.navigation.LocalNavigator
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -55,10 +56,12 @@ private data class RecommendedEntry(
     val score: Int?,
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RecommendsScreen(
     title: String,
     isManga: Boolean,
+    sourceId: Long? = null,
 ) {
     val navigator = LocalNavigator.current
     var items by remember(title, isManga) { mutableStateOf<List<RecommendedEntry>?>(null) }
@@ -95,15 +98,18 @@ fun RecommendsScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    navigator.push(
-                                        if (isManga) {
-                                            GlobalMangaSearchRoute(searchQuery = entry.title)
-                                        } else {
-                                            GlobalAnimeSearchRoute(searchQuery = entry.title)
-                                        },
-                                    )
-                                },
+                                .combinedClickable(
+                                    // The title is looked up in the source of the entry this was opened from.
+                                    onClick = {
+                                        navigator.push(
+                                            recommendationTapRoute(entry.title, !isManga, !isManga, sourceId),
+                                        )
+                                    },
+                                    // Long press: choose the source yourself.
+                                    onLongClick = {
+                                        navigator.push(recommendationLongPressRoute(entry.title, !isManga))
+                                    },
+                                ),
                         ) {
                             Card(shape = MaterialTheme.shapes.small) {
                                 AsyncImage(

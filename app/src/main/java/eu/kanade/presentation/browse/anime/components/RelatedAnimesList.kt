@@ -66,10 +66,10 @@ fun RelatedAnimesList(
                 item(key = "${related.hashCode()}#divider") { HorizontalDivider() }
                 stickyHeader(key = "$STICKY_HEADER_KEY_PREFIX${related.hashCode()}#header") {
                     RelatedAnimeTitle(
-                        title = if (relatedAnime.keyword.isNotBlank()) {
-                            stringResource(TLMR.strings.related_mangas_more)
-                        } else {
-                            stringResource(TLMR.strings.related_mangas_website_suggestions)
+                        title = when {
+                            relatedAnime.isGenre -> stringResource(TLMR.strings.related_mangas_same_genres)
+                            relatedAnime.keyword.isNotBlank() -> stringResource(TLMR.strings.related_mangas_more)
+                            else -> stringResource(TLMR.strings.related_mangas_website_suggestions)
                         },
                         showArrow = relatedAnime.keyword.isNotBlank(),
                         subtitle = null,

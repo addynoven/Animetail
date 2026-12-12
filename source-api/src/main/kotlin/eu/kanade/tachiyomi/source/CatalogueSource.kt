@@ -140,19 +140,9 @@ interface CatalogueSource : MangaSource {
         val handler = CoroutineExceptionHandler { _, e -> exceptionHandler(e) }
         if (!disableRelatedMangas) {
             supervisorScope {
-                // The keyword search is the last resort: it only runs when the extension had nothing.
-                var pushedByExtension = false
-                if (supportsRelatedMangas) {
-                    launch(handler) {
-                        getRelatedMangaListByExtension(manga) { pair, completed ->
-                            pushedByExtension = true
-                            pushResults(pair, completed)
-                        }
-                    }.join()
-                }
-                if (!pushedByExtension && !disableRelatedMangasBySearch) {
-                    launch(handler) { getRelatedMangaListBySearch(manga, pushResults) }
-                }
+                // As in Komikku: the extension's list and the keyword search run side by side.
+                if (supportsRelatedMangas) launch(handler) { getRelatedMangaListByExtension(manga, pushResults) }
+                if (!disableRelatedMangasBySearch) launch(handler) { getRelatedMangaListBySearch(manga, pushResults) }
             }
         }
     }
@@ -210,9 +200,12 @@ interface CatalogueSource : MangaSource {
     }
 
     /**
-     * Get related mangas by searching the full title and then its longest keywords, one search each.
+     * Get related mangas by searching the full title, the original title and every keyword of both, one search each,
+     * in parallel.
      *
-     * @param maxKeywords how many keywords are searched besides the full title, longest first.
+     * @param originalTitle the title the source gave the entry, when the shown title was edited.
+     * @param maxKeywords how many keywords are searched besides the titles, longest first. All by default.
+     * @param throttle every search goes through it, so the caller can limit and space the requests to the source.
      * @return a list of <keyword, related mangas>
      * @since komikku/extensions-lib 1.6
      */
@@ -220,10 +213,15 @@ interface CatalogueSource : MangaSource {
         manga: SManga,
         pushResults: suspend (relatedManga: Pair<String, List<SManga>>, completed: Boolean) -> Unit,
         maxKeywords: Int = Int.MAX_VALUE,
+        originalTitle: String? = null,
+        throttle: suspend (search: suspend () -> List<SManga>) -> List<SManga> = { it() },
     ) {
         val words = LinkedHashSet<String>()
         words.add(manga.title)
-        manga.title.stripKeywordForRelatedMangas()
+        if (!originalTitle.isNullOrBlank() && originalTitle.lowercase() != manga.title.lowercase()) {
+            words.add(originalTitle)
+        }
+        (manga.title.stripKeywordForRelatedMangas() + originalTitle.orEmpty().stripKeywordForRelatedMangas())
             .distinct()
             .sortedByDescending { it.length }
             .take(maxKeywords)
@@ -235,7 +233,7 @@ interface CatalogueSource : MangaSource {
             words.map { keyword ->
                 launch {
                     runCatching {
-                        getSearchManga(1, keyword, FilterList()).mangas
+                        throttle { getSearchManga(1, keyword, FilterList()).mangas }
                     }
                         .onSuccess { if (it.isNotEmpty()) pushResults(Pair(keyword, it), false) }
                         .onFailure { e ->

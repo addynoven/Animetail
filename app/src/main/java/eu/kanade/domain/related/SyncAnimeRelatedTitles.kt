@@ -7,16 +7,21 @@ import eu.kanade.domain.entries.anime.model.toSAnime
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
 import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.related.AnilistRelatedProvider
 import eu.kanade.tachiyomi.data.related.JikanRelatedProvider
 import eu.kanade.tachiyomi.data.related.KitsuRelatedProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetRelatedAnime
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.related.RelatedCachePolicy
 import tachiyomi.domain.related.model.RelatedEntryType
 import tachiyomi.domain.related.model.RelatedQuery
 import tachiyomi.domain.related.model.RelatedWant
@@ -28,10 +33,10 @@ import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import java.time.Instant
 
 /**
- * Fills the "Watch order" and "Recommendations" of an anime, tier by tier (see
- * [RelatedTitlesOrchestrator]): the extension first, then the providers (AniList, Jikan, Kitsu), and the keyword search in the source
- * only when nothing above gave recommendations. What AniList said is cached, the rest is cheap or
- * re-run on demand.
+ * Fills the "Watch order" and "Recommendations" of an anime (see [RelatedTitlesOrchestrator]): the extension's own
+ * list first, then the keyword and genre searches in the same source, throttled per source by
+ * [RelatedProviderSetup.sourceGate], and the providers (AniList, Jikan, Kitsu) on their own hosts in parallel. What the
+ * providers said is cached in the database, what the source found in memory, both re-run on demand.
  */
 @Inject
 class SyncAnimeRelatedTitles(
@@ -46,10 +51,14 @@ class SyncAnimeRelatedTitles(
 ) {
 
     /**
-     * Source entries the tiers above AniList or the keyword search found, as (keyword, entries). The keyword
+     * Source entries the extension and the keyword search found, as (keyword, entries). The keyword
      * is empty for the source website's own suggestions.
      */
-    class Outcome(val sourceSuggestions: List<Pair<String, List<Anime>>>)
+    class Outcome(
+        val sourceSuggestions: List<Pair<String, List<Anime>>>,
+        /** What the extension's genre filter found, in the order the source listed it. */
+        val genreSuggestions: List<Anime> = emptyList(),
+    )
 
     /** The providers in the order they are asked, the ones the user turned off left out. MangaUpdates has no anime. */
     private fun providers(): List<RelatedProvider> = buildList {
@@ -76,7 +85,14 @@ class SyncAnimeRelatedTitles(
         val typedRecommendations = groups.filter { it.isRecommendation }.flatMap { it.anime }
 
         val catalogue = source.takeIf { it !is StubAnimeSource } as? AnimeCatalogueSource
-        val sourceSuggestions = mutableListOf<Pair<String, List<Anime>>>()
+        // What the source searches found a moment ago for this entry: sent again only on a refresh.
+        val cached = RelatedProviderSetup.animeSuggestions.get(anime.id).takeIf { !forceRefresh }
+        // The tiers run side by side, so they add to these at the same time.
+        val sourceSuggestions = java.util.Collections.synchronizedList(mutableListOf<Pair<String, List<Anime>>>())
+        val genreSuggestions = java.util.Collections.synchronizedList(mutableListOf<Anime>())
+        // The extension's own list goes first: the keyword and genre searches wait for it, so one source never gets
+        // all of them at once.
+        val extensionDone = CompletableDeferred<Unit>()
 
         val query = RelatedQuery(
             entryId = anime.id,
@@ -95,40 +111,100 @@ class SyncAnimeRelatedTitles(
             sections = sections,
             extensionHasOrder = groups.any { !it.isRecommendation },
             extensionRecommendations = {
-                // The source website's own suggestions, not the keyword job: that one is the last tier.
-                if (catalogue?.supportsRelatedAnimes == true && !catalogue.disableRelatedAnimes) {
-                    val found = collect(catalogue, anime) { source, sAnime, push ->
-                        source.getRelatedAnimeListByExtension(sAnime, push)
+                try {
+                    // The source website's own suggestions, not the keyword job.
+                    if (cached == null && catalogue?.supportsRelatedAnimes == true && !catalogue.disableRelatedAnimes) {
+                        val list = RelatedProviderSetup.sourceGate.run(catalogue.id) {
+                            catalogue.fetchRelatedAnimeList(anime.toSAnime())
+                        }
+                        if (list.isNotEmpty()) sourceSuggestions += "" to list.map { it.toDomainAnime(catalogue.id) }
                     }
-                    sourceSuggestions += found
+                    typedRecommendations + sourceSuggestions.flatMap { it.second }
+                } finally {
+                    extensionDone.complete(Unit)
                 }
-                typedRecommendations + sourceSuggestions.flatMap { it.second }
             },
-            keywordSearch = keywordSearch(catalogue, anime) { sourceSuggestions += it },
+            keywordSearch = keywordSearch(catalogue, anime, extensionDone) { sourceSuggestions += it }
+                .takeIf { cached == null },
+            genreSearch = genreSearch(catalogue, anime, extensionDone) { genreSuggestions += it }
+                .takeIf { cached == null },
         )
 
         try {
-            RelatedTitlesOrchestrator<Anime>(providers(), repository, RelatedProviderSetup.breaker).run(request)
+            val result = RelatedTitlesOrchestrator<Anime>(providers(), repository, RelatedProviderSetup.breaker)
+                .run(request)
+            if (cached != null) return cached
+            val outcome = Outcome(sourceSuggestions.toList(), genreSuggestions.toList())
+            if (outcome.sourceSuggestions.isNotEmpty() || outcome.genreSuggestions.isNotEmpty()) {
+                RelatedProviderSetup.animeSuggestions.put(anime.id, outcome, RelatedCachePolicy.ttlMillis(result.titles))
+            }
+            return outcome
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed to fetch related titles" }
         }
-        return Outcome(sourceSuggestions)
+        return cached ?: Outcome(sourceSuggestions.toList(), genreSuggestions.toList())
     }
 
     private fun keywordSearch(
         catalogue: AnimeCatalogueSource?,
         anime: Anime,
+        extensionDone: Deferred<Unit>,
         onFound: (List<Pair<String, List<Anime>>>) -> Unit,
     ): (suspend () -> List<Anime>)? {
         if (catalogue == null || !sourcePreferences.relatedAnimes.get()) return null
         if (catalogue.disableRelatedAnimes || catalogue.disableRelatedAnimesBySearch) return null
         return {
+            extensionDone.await()
             val found = collect(catalogue, anime) { source, sAnime, push ->
-                source.getRelatedAnimeListBySearch(sAnime, pushResults = push, maxKeywords = KEYWORD_LIMIT)
+                source.getRelatedAnimeListBySearch(
+                    sAnime,
+                    pushResults = push,
+                    maxKeywords = KEYWORD_LIMIT,
+                    originalTitle = anime.ogTitle,
+                    throttle = { search -> RelatedProviderSetup.sourceGate.run(source.id, search) },
+                )
             }
             onFound(found)
             found.flatMap { it.second }
+        }
+    }
+
+    /**
+     * Tier 3: a browse of the same source filtered by the entry's genres, with the extension's own genre filter.
+     * `null` (the tier is skipped) when the entry has no genres, the extension is not searchable, or turned the
+     * related search off. Finding no usable genre filter, a failure or a timeout just give nothing.
+     */
+    private fun genreSearch(
+        catalogue: AnimeCatalogueSource?,
+        anime: Anime,
+        extensionDone: Deferred<Unit>,
+        onFound: (List<Anime>) -> Unit,
+    ): (suspend () -> List<Anime>)? {
+        if (catalogue == null || !sourcePreferences.relatedAnimes.get()) return null
+        if (catalogue.disableRelatedAnimes || catalogue.disableRelatedAnimesBySearch) return null
+        val genres = anime.genre.orEmpty()
+        if (genres.isEmpty()) return null
+        return {
+            extensionDone.await()
+            val filters = try {
+                catalogue.getFilterList()
+            } catch (_: LinkageError) {
+                AnimeFilterList()
+            } catch (_: AbstractMethodError) {
+                AnimeFilterList()
+            }
+            if (GenreFilterMapper.apply(filters, genres) == 0) {
+                emptyList()
+            } else {
+                val found = withTimeoutOrNull(GENRE_TIMEOUT_MS) {
+                    RelatedProviderSetup.sourceGate.run(catalogue.id) { catalogue.getSearchAnime(1, "", filters).animes }
+                }.orEmpty()
+                    .take(GENRE_RESULT_CAP)
+                    .map { it.toDomainAnime(catalogue.id) }
+                onFound(found)
+                found
+            }
         }
     }
 
@@ -147,7 +223,9 @@ class SyncAnimeRelatedTitles(
     }
 
     private companion object {
-        /** Besides the full title: the two longest words. */
-        const val KEYWORD_LIMIT = 2
+        /** Besides the title and the original title: the longest words, so a long title is not 10 requests. */
+        const val KEYWORD_LIMIT = 4
+        const val GENRE_TIMEOUT_MS = 8_000L
+        const val GENRE_RESULT_CAP = 20
     }
 }

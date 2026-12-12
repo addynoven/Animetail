@@ -24,3 +24,15 @@ Komikku (https://github.com/komikku-app/komikku), Apache License 2.0
   the colored cover placeholders (eu/kanade/presentation/entries/components/ItemCover.kt)
   and the cover color in the reader follow the same idea. The Komikku name, logo and
   icons are not used.
+  Recommendations from a tracker (title only) follow Komikku's flow (exh/recs/RecommendsScreen.kt,
+  exh/ui/smartsearch/SmartSearchScreen.kt and SmartSearchScreenModel.kt, SourcesTab.kt with its
+  SmartSearchConfig, original authors of the TachiyomiSY code they derive from): the title is searched in
+  one source and the best match opens (a tap uses the source of the open entry and falls back to the source
+  list; a long press lists the sources first, as Komikku does), or that source's browse screen with the
+  title (eu/kanade/tachiyomi/ui/browse/smartsearch/SmartSearchScreens.kt, rewritten on this app's navigation;
+  the title search itself is mihon/feature/migration/list/search/). The entry-screen suggestions follow
+  MangaScreenModel.fetchRelatedMangasFromSource and Source.getRelatedMangaList (suggestions saved as local
+  entries when found, ordered extension first, exact title, original title, longest keyword, fewest results),
+  Source.getRelatedMangaListBySearch (title, original title and words, one search each, in parallel) and
+  HttpSource.fetchRelatedMangaList with its one-time unsupported flag (source-api CatalogueSource.kt, HttpSource.kt
+  and the anime twins).

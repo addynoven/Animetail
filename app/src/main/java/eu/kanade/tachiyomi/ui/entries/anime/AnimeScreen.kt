@@ -60,6 +60,8 @@ import eu.kanade.tachiyomi.source.anime.isSourceForTorrents
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialog
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialogScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSearchEvent
+import eu.kanade.tachiyomi.ui.browse.smartsearch.recommendationLongPressRoute
+import eu.kanade.tachiyomi.ui.browse.smartsearch.recommendationTapRoute
 import eu.kanade.tachiyomi.ui.entries.anime.cast.AnimeCastDialogs
 import eu.kanade.tachiyomi.ui.entries.anime.cast.AnimeCastMiniPlayer
 import eu.kanade.tachiyomi.ui.entries.anime.cast.rememberAnimeCastController
@@ -82,7 +84,6 @@ import mihon.core.navigation.BrowseAnimeSourceRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.EpisodeOptionsDialogRoute
 import mihon.core.navigation.GlobalAnimeSearchRoute
-import mihon.core.navigation.GlobalMangaSearchRoute
 import mihon.core.navigation.HomeRoute
 import mihon.core.navigation.LocalAssistUrl
 import mihon.core.navigation.LocalNavigator
@@ -361,12 +362,19 @@ private fun AnimeDetailContent(
             navigator.push(GlobalAnimeSearchRoute(relatedAnime.title))
         },
         onRelatedMediaClick = { media ->
-            // A source (manga, novel) behind the anime is searched in the manga sources.
-            if (media.kind == RelatedKind.SOURCE && !media.isAnime) {
-                navigator.push(GlobalMangaSearchRoute(media.title))
-            } else {
-                navigator.push(GlobalAnimeSearchRoute(media.title))
-            }
+            // A provider's title has no entry yet: it is looked up in this entry's source, and the user picks
+            // another source only when that finds nothing. A source (manga, novel) behind the anime is looked up
+            // in the manga sources.
+            val anime = !(media.kind == RelatedKind.SOURCE && !media.isAnime)
+            navigator.push(
+                recommendationTapRoute(media.title, anime, entryAnime = true, entrySourceId = successState.anime.source),
+            )
+        },
+        onRelatedMediaLongClick = { media ->
+            // Long press: choose the source yourself.
+            navigator.push(
+                recommendationLongPressRoute(media.title, anime = !(media.kind == RelatedKind.SOURCE && !media.isAnime)),
+            )
         },
         // KMK -->
         onRelatedAnimesScreenClick = showRelatedMangasScreen,

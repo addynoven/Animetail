@@ -139,19 +139,9 @@ interface AnimeCatalogueSource : AnimeSource {
         val handler = CoroutineExceptionHandler { _, e -> exceptionHandler(e) }
         if (!disableRelatedAnimes) {
             supervisorScope {
-                // The keyword search is the last resort: it only runs when the extension had nothing.
-                var pushedByExtension = false
-                if (supportsRelatedAnimes) {
-                    launch(handler) {
-                        getRelatedAnimeListByExtension(anime) { pair, completed ->
-                            pushedByExtension = true
-                            pushResults(pair, completed)
-                        }
-                    }.join()
-                }
-                if (!pushedByExtension && !disableRelatedAnimesBySearch) {
-                    launch(handler) { getRelatedAnimeListBySearch(anime, pushResults) }
-                }
+                // As in Komikku: the extension's list and the keyword search run side by side.
+                if (supportsRelatedAnimes) launch(handler) { getRelatedAnimeListByExtension(anime, pushResults) }
+                if (!disableRelatedAnimesBySearch) launch(handler) { getRelatedAnimeListBySearch(anime, pushResults) }
             }
         }
     }
@@ -219,9 +209,12 @@ interface AnimeCatalogueSource : AnimeSource {
     fun String.stripKeywordForRelatedMangas() = stripKeywordForRelatedAnimes()
 
     /**
-     * Get related animes by searching the full title and then its longest keywords, one search each.
+     * Get related animes by searching the full title, the original title and every keyword of both, one search each,
+     * in parallel.
      *
-     * @param maxKeywords how many keywords are searched besides the full title, longest first.
+     * @param originalTitle the title the source gave the entry, when the shown title was edited.
+     * @param maxKeywords how many keywords are searched besides the titles, longest first. All by default.
+     * @param throttle every search goes through it, so the caller can limit and space the requests to the source.
      * @return a list of <keyword, related animes>
      * @since komikku/extensions-lib 1.6
      */
@@ -229,10 +222,15 @@ interface AnimeCatalogueSource : AnimeSource {
         anime: SAnime,
         pushResults: suspend (relatedAnime: Pair<String, List<SAnime>>, completed: Boolean) -> Unit,
         maxKeywords: Int = Int.MAX_VALUE,
+        originalTitle: String? = null,
+        throttle: suspend (search: suspend () -> List<SAnime>) -> List<SAnime> = { it() },
     ) {
         val words = LinkedHashSet<String>()
         words.add(anime.title)
-        anime.title.stripKeywordForRelatedAnimes()
+        if (!originalTitle.isNullOrBlank() && originalTitle.lowercase() != anime.title.lowercase()) {
+            words.add(originalTitle)
+        }
+        (anime.title.stripKeywordForRelatedAnimes() + originalTitle.orEmpty().stripKeywordForRelatedAnimes())
             .distinct()
             .sortedByDescending { it.length }
             .take(maxKeywords)
@@ -244,7 +242,7 @@ interface AnimeCatalogueSource : AnimeSource {
             words.map { keyword ->
                 launch {
                     runCatching {
-                        getSearchAnime(1, keyword, FilterList()).animes
+                        throttle { getSearchAnime(1, keyword, FilterList()).animes }
                     }
                         .onSuccess { if (it.isNotEmpty()) pushResults(Pair(keyword, it), false) }
                         .onFailure { e ->

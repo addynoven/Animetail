@@ -190,6 +190,7 @@ fun AnimeScreen(
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
     // KMK -->
     onRelatedAnimesScreenClick: () -> Unit,
     onRefreshRelatedClick: () -> Unit,
@@ -268,6 +269,7 @@ fun AnimeScreen(
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
             onRelatedMediaClick = onRelatedMediaClick,
+            onRelatedMediaLongClick = onRelatedMediaLongClick,
             // KMK -->
             onRelatedAnimesScreenClick = onRelatedAnimesScreenClick,
             onRefreshRelatedClick = onRefreshRelatedClick,
@@ -333,6 +335,7 @@ fun AnimeScreen(
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
             onRelatedMediaClick = onRelatedMediaClick,
+            onRelatedMediaLongClick = onRelatedMediaLongClick,
             // KMK -->
             onRelatedAnimesScreenClick = onRelatedAnimesScreenClick,
             onRefreshRelatedClick = onRefreshRelatedClick,
@@ -418,6 +421,7 @@ private fun AnimeScreenSmallImpl(
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
     // KMK -->
     onRelatedAnimesScreenClick: () -> Unit,
     onRefreshRelatedClick: () -> Unit,
@@ -517,6 +521,7 @@ private fun AnimeScreenSmallImpl(
                     titleAlphaProvider = { titleAlpha },
                     backgroundAlphaProvider = { backgroundAlpha },
                     isManga = false,
+                    sourceId = state.anime.source,
                     modifier = Modifier.onSizeChanged { toolbarHeight = it.height },
                 )
             },
@@ -680,6 +685,7 @@ private fun AnimeScreenSmallImpl(
                             onRelatedClick = onRelatedAnimeClicked,
                             onRelatedLongClick = onRelatedAnimeLongClicked,
                             onRelatedMediaClick = onRelatedMediaClick,
+                            onRelatedMediaLongClick = onRelatedMediaLongClick,
                             onSeeAll = onRelatedAnimesScreenClick.takeIf { state.hasKeywordRecommendations },
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
@@ -867,6 +873,7 @@ fun AnimeScreenLargeImpl(
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
     // KMK -->
     onRelatedAnimesScreenClick: () -> Unit,
     onRefreshRelatedClick: () -> Unit,
@@ -954,6 +961,7 @@ fun AnimeScreenLargeImpl(
                     titleAlphaProvider = { 1f },
                     backgroundAlphaProvider = { 1f },
                     isManga = false,
+                    sourceId = state.anime.source,
                 )
             },
             bottomBar = {
@@ -1103,6 +1111,7 @@ fun AnimeScreenLargeImpl(
                                     onRelatedClick = onRelatedAnimeClicked,
                                     onRelatedLongClick = onRelatedAnimeLongClicked,
                                     onRelatedMediaClick = onRelatedMediaClick,
+                                    onRelatedMediaLongClick = onRelatedMediaLongClick,
                                     onSeeAll = onRelatedAnimesScreenClick.takeIf { state.hasKeywordRecommendations },
                                     modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                                 )
