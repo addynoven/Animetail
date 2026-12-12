@@ -32,4 +32,7 @@ Komikku (https://github.com/komikku-app/komikku), Apache License 2.0
   title (eu/kanade/tachiyomi/ui/browse/smartsearch/SmartSearchScreens.kt, rewritten on this app's navigation;
   the title search itself is mihon/feature/migration/list/search/). The entry-screen suggestions follow
   MangaScreenModel.fetchRelatedMangasFromSource and Source.getRelatedMangaList (suggestions saved as local
-  entries when found, ordered extension first, exact title, original title, longest keyword, fewest results).
+  entries when found, ordered extension first, exact title, original title, longest keyword, fewest results),
+  Source.getRelatedMangaListBySearch (title, original title and words, one search each, in parallel) and
+  HttpSource.fetchRelatedMangaList with its one-time unsupported flag (source-api CatalogueSource.kt, HttpSource.kt
+  and the anime twins).

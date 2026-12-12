@@ -49,25 +49,26 @@ class RelatedTitlesOrchestratorTest {
     // --- fallback ordering ---
 
     @Test
-    fun `the keyword search does not run when the extension has recommendations`() = runTest {
+    fun `the keyword search runs beside the extension, neither stops the other`() = runTest {
         val api = FakeGraphApi.franchise(3)
         val keyword = Keyword()
 
         val result = orchestrator(api).run(request(keyword, extensionRecommendations = listOf("ext rec")))
 
-        keyword.calls shouldBe 0
-        result.keywordRecommendations shouldBe emptyList()
+        keyword.calls shouldBe 1
+        result.keywordRecommendations shouldBe listOf("keyword hit")
         result.extensionRecommendations shouldBe listOf("ext rec")
     }
 
     @Test
-    fun `the keyword search does not run when AniList has recommendations`() = runTest {
+    fun `the keyword search runs even when AniList has recommendations`() = runTest {
         val api = FakeGraphApi.franchise(3, recommendations = listOf(FakeGraphApi.rec("r1")))
         val keyword = Keyword()
 
         val result = orchestrator(api).run(request(keyword))
 
-        keyword.calls shouldBe 0
+        keyword.calls shouldBe 1
+        result.keywordRecommendations shouldBe listOf("keyword hit")
         result.titles.recommendations.map { it.externalId } shouldBe listOf("r1")
     }
 
@@ -133,15 +134,6 @@ class RelatedTitlesOrchestratorTest {
         val result = orchestrator(FakeGraphApi(emptyMap())).run(request(keyword = null))
 
         result.keywordRecommendations shouldBe emptyList()
-    }
-
-    @Test
-    fun `AniList is not asked at all when the extension filled both sections`() = runTest {
-        val api = FakeGraphApi.franchise(3)
-
-        orchestrator(api).run(request(Keyword(), extensionHasOrder = true, extensionRecommendations = listOf("x")))
-
-        api.calls shouldBe 0
     }
 
     @Test
@@ -262,5 +254,81 @@ class RelatedTitlesOrchestratorTest {
         val finishedCalls = finishedApi.calls
         finished.run(request(null, now = 20.days.inWholeMilliseconds, query = movieQuery))
         finishedApi.calls shouldBe finishedCalls
+    }
+
+    // --- the four tiers side by side ---
+
+    private fun tiered(
+        extension: suspend () -> List<String> = { listOf("ext") },
+        keyword: (suspend () -> List<String>)? = { listOf("kw") },
+        genre: (suspend () -> List<String>)? = { listOf("genre") },
+    ) = RelatedTitlesOrchestrator.Request(
+        query = query.copy(trackerIds = mapOf("fake" to "1")),
+        now = 0,
+        extensionHasOrder = false,
+        extensionRecommendations = extension,
+        keywordSearch = keyword,
+        genreSearch = genre,
+    )
+
+    @Test
+    fun `all four tiers answer and none stops another`() = runTest {
+        val api = FakeGraphApi.franchise(3, recommendations = listOf(FakeGraphApi.rec("r1")))
+
+        val result = orchestrator(api).run(tiered())
+
+        result.extensionRecommendations shouldBe listOf("ext")
+        result.keywordRecommendations shouldBe listOf("kw")
+        result.genreRecommendations shouldBe listOf("genre")
+        result.titles.recommendations.map { it.externalId } shouldBe listOf("r1")
+    }
+
+    @Test
+    fun `a tier that throws gives nothing and the others still answer`() = runTest {
+        val api = FakeGraphApi.franchise(3, recommendations = listOf(FakeGraphApi.rec("r1")))
+
+        val result = orchestrator(api).run(
+            tiered(extension = { error("site down") }, genre = { error("no filter") }),
+        )
+
+        result.extensionRecommendations shouldBe emptyList()
+        result.genreRecommendations shouldBe emptyList()
+        result.keywordRecommendations shouldBe listOf("kw")
+        result.titles.recommendations.map { it.externalId } shouldBe listOf("r1")
+    }
+
+    @Test
+    fun `AniList failing does not take the source tiers with it`() = runTest {
+        val api = FakeGraphApi.franchise(3).also { it.failing = true }
+
+        val result = orchestrator(api).run(tiered())
+
+        result.titles.recommendations shouldBe emptyList()
+        result.extensionRecommendations shouldBe listOf("ext")
+        result.keywordRecommendations shouldBe listOf("kw")
+        result.genreRecommendations shouldBe listOf("genre")
+    }
+
+    @Test
+    fun `a missing genre tier is skipped and recommendations turned off run nothing`() = runTest {
+        val api = FakeGraphApi.franchise(3)
+        orchestrator(api).run(tiered(genre = null)).genreRecommendations shouldBe emptyList()
+
+        var calls = 0
+        val off = RelatedWant(order = true, recommendations = false)
+        val result = orchestrator(api).run(
+            RelatedTitlesOrchestrator.Request(
+                query = query.copy(trackerIds = mapOf("fake" to "1")),
+                now = 0,
+                sections = off,
+                extensionHasOrder = false,
+                extensionRecommendations = { calls++; listOf("x") },
+                keywordSearch = { calls++; listOf("x") },
+                genreSearch = { calls++; listOf("x") },
+            ),
+        )
+
+        calls shouldBe 0
+        result.genreRecommendations shouldBe emptyList()
     }
 }

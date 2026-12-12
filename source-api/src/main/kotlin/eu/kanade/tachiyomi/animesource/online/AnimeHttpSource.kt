@@ -320,15 +320,29 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
      * @return the related animes for the current anime.
      * @throws UnsupportedOperationException if a source doesn't support related animes.
      */
-    override suspend fun fetchRelatedAnimeList(anime: SAnime): List<SAnime> = coroutineScope {
-        async {
-            client.newCall(relatedAnimeListRequest(anime))
-                .execute()
-                .let { response ->
-                    relatedAnimeListParse(response)
-                }
-        }.await()
+    override suspend fun fetchRelatedAnimeList(anime: SAnime): List<SAnime> {
+        if (relatedAnimeListUnsupported) return emptyList()
+
+        return try {
+            coroutineScope {
+                async {
+                    client.newCall(relatedAnimeListRequest(anime))
+                        .execute()
+                        .use { response ->
+                            relatedAnimeListParse(response)
+                        }
+                }.await()
+            }
+        } catch (_: UnsupportedOperationException) {
+            relatedAnimeListUnsupported = true
+            emptyList()
+        }
     }
+
+    /** Set once the source turns out to have neither [relatedAnimeListParse] nor [popularAnimeParse] (see HttpSource). */
+    @Volatile
+    private var relatedAnimeListUnsupported = false
+
     override suspend fun fetchRelatedMangaList(manga: SAnime) = fetchRelatedAnimeList(manga)
 
     /**

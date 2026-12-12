@@ -520,15 +520,32 @@ abstract class HttpSource : CatalogueSource {
      * @return the related mangas for the current manga.
      * @throws UnsupportedOperationException if a source doesn't support related mangas.
      */
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
-        async {
-            client.newCall(relatedMangaListRequest(manga))
-                .execute()
-                .use { response ->
-                    relatedMangaListParse(response)
-                }
-        }.await()
+    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+        if (relatedMangaListUnsupported) return emptyList()
+
+        return try {
+            coroutineScope {
+                async {
+                    client.newCall(relatedMangaListRequest(manga))
+                        .execute()
+                        .use { response ->
+                            relatedMangaListParse(response)
+                        }
+                }.await()
+            }
+        } catch (_: UnsupportedOperationException) {
+            relatedMangaListUnsupported = true
+            emptyList()
+        }
     }
+
+    /**
+     * Set once the source turns out to have neither [relatedMangaListParse] nor [popularMangaParse]: the defaults of
+     * both end in the [UnsupportedOperationException] of [popularMangaParse]. Found out by asking once (as Komikku
+     * does) instead of by looking the methods up by name, which R8 may have changed.
+     */
+    @Volatile
+    private var relatedMangaListUnsupported = false
 
     /**
      * Returns the request for get related manga list. Override only if it's needed to override

@@ -61,7 +61,7 @@ class MangaRelatedTitlesTest {
     // --- fallback ordering ---
 
     @Test
-    fun `source website suggestions come first and AniList is only asked for the order`() = runTest {
+    fun `source website suggestions and AniList both answer, the keyword search runs beside them`() = runTest {
         for (type in kinds) {
             val api = FakeGraphApi.franchise(3, recommendations = listOf(FakeGraphApi.rec("r1")))
             val keyword = Keyword()
@@ -70,24 +70,23 @@ class MangaRelatedTitlesTest {
                 request(query(type, trackerId = "1"), keyword, extensionRecommendations = listOf("website pick")),
             )
 
-            keyword.calls shouldBe 0
+            keyword.calls shouldBe 1
             result.extensionRecommendations shouldBe listOf("website pick")
-            // The order still comes from AniList, its recommendations were not asked for.
+            // AniList gives the order and its own recommendations too.
             result.titles.hasOrder shouldBe true
-            result.titles.recommendations shouldBe emptyList()
-            api.recommendationFlags.none { it } shouldBe true
+            result.titles.recommendations.map { it.externalId } shouldBe listOf("r1")
         }
     }
 
     @Test
-    fun `AniList recommendations beat the keyword search`() = runTest {
+    fun `AniList recommendations and the keyword search both answer`() = runTest {
         for (type in kinds) {
             val api = FakeGraphApi.franchise(2, recommendations = listOf(FakeGraphApi.rec("r1")))
             val keyword = Keyword()
 
             val result = orchestrator(api).run(request(query(type), keyword))
 
-            keyword.calls shouldBe 0
+            keyword.calls shouldBe 1
             result.titles.recommendations.map { it.externalId } shouldBe listOf("r1")
         }
     }
