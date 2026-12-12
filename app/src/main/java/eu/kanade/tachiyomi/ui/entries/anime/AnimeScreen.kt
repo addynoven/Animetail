@@ -44,7 +44,6 @@ import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.SetDateDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
-import eu.kanade.presentation.entries.openRecommendation
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
@@ -82,8 +81,8 @@ import mihon.core.navigation.AnimeTrackInfoDialogRoute
 import mihon.core.navigation.BrowseAnimeSourceRoute
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.EpisodeOptionsDialogRoute
+import mihon.core.navigation.FindInSourceRoute
 import mihon.core.navigation.GlobalAnimeSearchRoute
-import mihon.core.navigation.GlobalMangaSearchRoute
 import mihon.core.navigation.HomeRoute
 import mihon.core.navigation.LocalAssistUrl
 import mihon.core.navigation.LocalNavigator
@@ -362,23 +361,14 @@ private fun AnimeDetailContent(
             navigator.push(GlobalAnimeSearchRoute(relatedAnime.title))
         },
         onRelatedMediaClick = { media ->
-            // One tap opens the entry: the title is looked up in the user's sources. A source (manga, novel)
-            // behind the anime is looked up in the manga sources.
-            val manga = media.kind == RelatedKind.SOURCE && !media.isAnime
-            navigator.openRecommendation(
-                context = context,
-                titles = listOf(media.title) + media.synonyms,
-                anime = !manga,
-                preferredSourceId = successState.anime.source.takeIf { !manga },
+            // A provider's title has no entry yet: pick a source, the title is looked up there (as in Komikku).
+            // A source (manga, novel) behind the anime is looked up in the manga sources.
+            navigator.push(
+                FindInSourceRoute(
+                    title = media.title,
+                    anime = !(media.kind == RelatedKind.SOURCE && !media.isAnime),
+                ),
             )
-        },
-        onRelatedMediaLongClick = { media ->
-            // Long press: pick the match yourself in the global search.
-            if (media.kind == RelatedKind.SOURCE && !media.isAnime) {
-                navigator.push(GlobalMangaSearchRoute(media.title))
-            } else {
-                navigator.push(GlobalAnimeSearchRoute(media.title))
-            }
         },
         // KMK -->
         onRelatedAnimesScreenClick = showRelatedMangasScreen,

@@ -94,6 +94,14 @@ data class BrowseMangaSourceRoute(
     val listingQuery: String?,
 ) : NavKey
 
+/** A recommendation that has only a title: pick the source to look for it in (manga or anime sources). */
+@Serializable
+data class FindInSourceRoute(val title: String, val anime: Boolean) : NavKey
+
+/** Searches [title] in one source and opens the best match, or that source's browse screen with the title. */
+@Serializable
+data class SmartSearchRoute(val sourceId: Long, val title: String, val anime: Boolean) : NavKey
+
 @Serializable
 data class MangaExtensionDetailsRoute(val pkgName: String) : NavKey
 

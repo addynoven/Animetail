@@ -189,8 +189,7 @@ fun AnimeScreen(
     // Related anime clicked
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
-    onRelatedMediaClick: suspend (RelatedMedia) -> Unit,
-    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
+    onRelatedMediaClick: (RelatedMedia) -> Unit,
     // KMK -->
     onRelatedAnimesScreenClick: () -> Unit,
     onRefreshRelatedClick: () -> Unit,
@@ -269,7 +268,6 @@ fun AnimeScreen(
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
             onRelatedMediaClick = onRelatedMediaClick,
-            onRelatedMediaLongClick = onRelatedMediaLongClick,
             // KMK -->
             onRelatedAnimesScreenClick = onRelatedAnimesScreenClick,
             onRefreshRelatedClick = onRefreshRelatedClick,
@@ -335,7 +333,6 @@ fun AnimeScreen(
             onRelatedAnimeClicked = onRelatedAnimeClicked,
             onRelatedAnimeLongClicked = onRelatedAnimeLongClicked,
             onRelatedMediaClick = onRelatedMediaClick,
-            onRelatedMediaLongClick = onRelatedMediaLongClick,
             // KMK -->
             onRelatedAnimesScreenClick = onRelatedAnimesScreenClick,
             onRefreshRelatedClick = onRefreshRelatedClick,
@@ -420,8 +417,7 @@ private fun AnimeScreenSmallImpl(
     // Related anime clicked
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
-    onRelatedMediaClick: suspend (RelatedMedia) -> Unit,
-    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
+    onRelatedMediaClick: (RelatedMedia) -> Unit,
     // KMK -->
     onRelatedAnimesScreenClick: () -> Unit,
     onRefreshRelatedClick: () -> Unit,
@@ -684,7 +680,6 @@ private fun AnimeScreenSmallImpl(
                             onRelatedClick = onRelatedAnimeClicked,
                             onRelatedLongClick = onRelatedAnimeLongClicked,
                             onRelatedMediaClick = onRelatedMediaClick,
-                            onRelatedMediaLongClick = onRelatedMediaLongClick,
                             onSeeAll = onRelatedAnimesScreenClick.takeIf { state.hasKeywordRecommendations },
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
@@ -871,8 +866,7 @@ fun AnimeScreenLargeImpl(
     // Related anime clicked
     onRelatedAnimeClicked: (Anime) -> Unit,
     onRelatedAnimeLongClicked: (Anime) -> Unit,
-    onRelatedMediaClick: suspend (RelatedMedia) -> Unit,
-    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
+    onRelatedMediaClick: (RelatedMedia) -> Unit,
     // KMK -->
     onRelatedAnimesScreenClick: () -> Unit,
     onRefreshRelatedClick: () -> Unit,
@@ -1109,7 +1103,6 @@ fun AnimeScreenLargeImpl(
                                     onRelatedClick = onRelatedAnimeClicked,
                                     onRelatedLongClick = onRelatedAnimeLongClicked,
                                     onRelatedMediaClick = onRelatedMediaClick,
-                                    onRelatedMediaLongClick = onRelatedMediaLongClick,
                                     onSeeAll = onRelatedAnimesScreenClick.takeIf { state.hasKeywordRecommendations },
                                     modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                                 )

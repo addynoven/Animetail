@@ -26,7 +26,6 @@ import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.entries.manga.model.hasCustomCover
 import eu.kanade.domain.entries.manga.model.toSManga
-import eu.kanade.domain.ui.model.AppMode
 import eu.kanade.presentation.browse.RemoveEntryDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.EditCoverAction
@@ -39,7 +38,6 @@ import eu.kanade.presentation.entries.manga.MangaScreen
 import eu.kanade.presentation.entries.manga.components.MangaCoverDialog
 import eu.kanade.presentation.entries.manga.components.NekoMangaHeader
 import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
-import eu.kanade.presentation.entries.openRecommendation
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
 import eu.kanade.presentation.theme.CoverBasedTheme
@@ -61,10 +59,11 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import eu.kanade.domain.ui.model.AppMode
 import mihon.app.di.appGraph
 import mihon.core.navigation.BrowseMangaSourceRoute
 import mihon.core.navigation.CategoryRoute
-import mihon.core.navigation.GlobalAnimeSearchRoute
+import mihon.core.navigation.FindInSourceRoute
 import mihon.core.navigation.GlobalMangaSearchRoute
 import mihon.core.navigation.HomeRoute
 import mihon.core.navigation.LocalAssistUrl
@@ -435,23 +434,14 @@ private fun MangaDetailContent(
             navigator.push(GlobalMangaSearchRoute(relatedManga.title))
         },
         onRelatedMediaClick = { media ->
-            // One tap opens the entry: the title is looked up in the user's sources. Anime adaptations are looked
-            // up in the anime sources.
-            val anime = media.kind == RelatedKind.ADAPTATION && media.isAnime
-            navigator.openRecommendation(
-                context = context,
-                titles = listOf(media.title) + media.synonyms,
-                anime = anime,
-                preferredSourceId = successState.manga.source.takeIf { !anime },
+            // A provider's title has no entry yet: pick a source, the title is looked up there (as in Komikku).
+            // Anime adaptations are looked up in the anime sources.
+            navigator.push(
+                FindInSourceRoute(
+                    title = media.title,
+                    anime = media.kind == RelatedKind.ADAPTATION && media.isAnime,
+                ),
             )
-        },
-        onRelatedMediaLongClick = { media ->
-            // Long press: pick the match yourself in the global search.
-            if (media.kind == RelatedKind.ADAPTATION && media.isAnime) {
-                navigator.push(GlobalAnimeSearchRoute(media.title))
-            } else {
-                navigator.push(GlobalMangaSearchRoute(media.title))
-            }
         },
         onRefreshRelatedClick = { viewModel.loadRelatedTitles(forceRefresh = true) },
         // KMK <--

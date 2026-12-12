@@ -379,8 +379,12 @@ class MangaViewModel(
             updateSuccessState { it.copy(isRelatedMangasFetched = false) }
             try {
                 val outcome = syncRelatedTitles.await(state.manga, state.source, forceRefresh)
+                // As in Komikku: the suggestions are saved as local entries right away, so a tap just opens one.
                 val groups = outcome.sourceSuggestions
-                    .map { (keyword, mangas) -> RelatedManga.Success(keyword, mangas) }
+                    .map { (keyword, mangas) ->
+                        val local = mangas.distinctBy { it.url }.map { networkToLocalManga.getLocal(it) }
+                        RelatedManga.Success(keyword, local)
+                    }
                 updateSuccessState { it.copy(relatedMangaCollection = groups) }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e

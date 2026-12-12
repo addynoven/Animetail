@@ -158,13 +158,3 @@ Built and unit tested, **not yet tested on a device**. Settings > Advanced > "Te
 | Results | Counts per class, list grouped Working / Slow / Cloudflare / Broken (includes not loadable) / Skipped with filter chips, search, detail dialog. |
 | Report | "Share report" sends `ext-health-report.md` + `.json` (app version, Android API level, extension package/version/class/failing stage/error with URL queries and local paths removed; no library, history, device model or identifiers). "Report to developers" opens a prefilled GitHub new-issue page on `addynoven/NeonManga` (label `extension-health`, counts and the broken/slow list cut to 7000 URL characters); the user attaches the shared files and presses Submit. Nothing is uploaded automatically. **Issues must be enabled on the repository** for this to work. |
 | Code | Core in `app/src/main/.../extension/health/` (ships in every build). The adb receiver, the installer and `scripts/ext-health.sh` support stay in `app/src/debug` (debug builds only). |
-
-## One tap from a recommendation to the entry
-
-| | |
-|---|---|
-| What | Tapping a tracker recommendation or adaptation (entry related titles, the Recommendations screen) opens the entry in the user's sources, not a global search. Entries from the entry's own source and the "More like these" grid already opened directly and are unchanged. |
-| Resolver | `RecommendationResolver` (domain): searches the enabled sources of enabled languages in parallel (the entry's source, then pinned, first; max 12, 8 s each), scores hits with `TitleMatcher` (exact, other names, then fuzzy at 0.92), opens the best one. Equal scores go to the earlier source. |
-| Fallback | No confident match: a toast says so and the global search opens with the title. The user is never asked to choose when a match exists. |
-| Cache | Table `recommendation_resolution` (manga DB, both kinds, 30 days): the second tap is instant and works offline. A cached source that is gone is dropped and searched again. |
-| UI | The tapped tile dims and shows a spinner while resolving. Long press opens the global search to choose by hand. |
