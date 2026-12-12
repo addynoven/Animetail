@@ -52,6 +52,7 @@ import eu.kanade.domain.source.manga.interactor.ToggleExcludeFromMangaDataSaver
 import eu.kanade.domain.source.manga.interactor.ToggleMangaIncognito
 import eu.kanade.domain.source.manga.interactor.ToggleMangaSource
 import eu.kanade.domain.source.manga.interactor.ToggleMangaSourcePin
+import eu.kanade.domain.related.RecommendationOpener
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.track.anime.interactor.AddAnimeTracks
@@ -387,6 +388,7 @@ interface AppGraph : ViewModelGraph {
     val getLibraryManga: GetLibraryManga
     val networkToLocalAnime: NetworkToLocalAnime
     val networkToLocalManga: NetworkToLocalManga
+    val recommendationOpener: RecommendationOpener
     val getFeedSavedSearchGlobal: GetFeedSavedSearchGlobal
     val getFeedSavedSearchBySourceId: GetFeedSavedSearchBySourceId
     val getSavedSearchGlobalFeed: GetSavedSearchGlobalFeed

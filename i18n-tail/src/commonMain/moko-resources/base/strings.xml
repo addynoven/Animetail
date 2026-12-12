@@ -54,6 +54,7 @@
     <string name="action_reorder_items">Reorder items</string>
     <string name="label_recommendations">Recommendations</string>
     <string name="recommendations_empty">No recommendations found</string>
+    <string name="recommendation_no_exact_match">No exact match in your sources, searching instead</string>
     <string name="action_merge">Merge entries</string>
     <string name="merge_entries_search_hint">Search library...</string>
 

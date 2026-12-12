@@ -1,16 +1,20 @@
 package eu.kanade.presentation.entries
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,17 +22,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AppBar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -53,14 +63,21 @@ private data class RecommendedEntry(
     val title: String,
     val coverUrl: String?,
     val score: Int?,
+    /** The romaji title when the shown one is the English one: both are tried when looking the entry up. */
+    val altTitles: List<String> = emptyList(),
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RecommendsScreen(
     title: String,
     isManga: Boolean,
 ) {
     val navigator = LocalNavigator.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // One tap opens the entry: the title is looked up in the user's sources. This is the tapped tile's id.
+    var resolving by remember { mutableStateOf<Int?>(null) }
     var items by remember(title, isManga) { mutableStateOf<List<RecommendedEntry>?>(null) }
 
     LaunchedEffect(title, isManga) {
@@ -92,28 +109,54 @@ fun RecommendsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(list, key = { it.id }) { entry ->
+                        val loading = resolving == entry.id
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    navigator.push(
-                                        if (isManga) {
-                                            GlobalMangaSearchRoute(searchQuery = entry.title)
-                                        } else {
-                                            GlobalAnimeSearchRoute(searchQuery = entry.title)
-                                        },
-                                    )
-                                },
+                                .combinedClickable(
+                                    onClick = {
+                                        if (resolving == null) {
+                                            scope.launch {
+                                                resolving = entry.id
+                                                try {
+                                                    navigator.openRecommendation(
+                                                        context = context,
+                                                        titles = listOf(entry.title) + entry.altTitles,
+                                                        anime = !isManga,
+                                                    )
+                                                } finally {
+                                                    resolving = null
+                                                }
+                                            }
+                                        }
+                                    },
+                                    // Long press: pick the match yourself in the global search.
+                                    onLongClick = {
+                                        navigator.push(
+                                            if (isManga) {
+                                                GlobalMangaSearchRoute(searchQuery = entry.title)
+                                            } else {
+                                                GlobalAnimeSearchRoute(searchQuery = entry.title)
+                                            },
+                                        )
+                                    },
+                                ),
                         ) {
                             Card(shape = MaterialTheme.shapes.small) {
-                                AsyncImage(
-                                    model = entry.coverUrl,
-                                    contentDescription = entry.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(2f / 3f),
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    AsyncImage(
+                                        model = entry.coverUrl,
+                                        contentDescription = entry.title,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(2f / 3f)
+                                            .alpha(if (loading) 0.4f else 1f),
+                                    )
+                                    if (loading) {
+                                        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                                    }
+                                }
                             }
                             Text(
                                 text = entry.title,
@@ -193,12 +236,18 @@ private suspend fun fetchAniListRecommendations(
             val rec = node.jsonObject["mediaRecommendation"]?.jsonObject ?: return@mapNotNull null
             val id = rec["id"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
             val titleObj = rec["title"]?.jsonObject
-            val recTitle = titleObj?.get("english")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-                ?: titleObj?.get("romaji")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-                ?: return@mapNotNull null
+            val english = titleObj?.get("english")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            val romaji = titleObj?.get("romaji")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            val recTitle = english ?: romaji ?: return@mapNotNull null
             val cover = rec["coverImage"]?.jsonObject?.get("large")?.jsonPrimitive?.content
             val score = rec["averageScore"]?.jsonPrimitive?.intOrNull
-            RecommendedEntry(id = id, title = recTitle, coverUrl = cover, score = score)
+            RecommendedEntry(
+                id = id,
+                title = recTitle,
+                coverUrl = cover,
+                score = score,
+                altTitles = listOfNotNull(romaji.takeIf { it != recTitle }),
+            )
         }
     }.getOrDefault(emptyList())
 }

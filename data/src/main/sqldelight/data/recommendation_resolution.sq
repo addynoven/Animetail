@@ -1,0 +1,22 @@
+CREATE TABLE recommendation_resolution(
+    kind TEXT NOT NULL,
+    title_key TEXT NOT NULL,
+    source_id INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    thumbnail_url TEXT,
+    expires_at INTEGER NOT NULL,
+    PRIMARY KEY(kind, title_key)
+);
+
+get:
+SELECT source_id, url, title, thumbnail_url
+FROM recommendation_resolution
+WHERE kind = :kind AND title_key = :titleKey AND expires_at > :now;
+
+upsert:
+INSERT OR REPLACE INTO recommendation_resolution(kind, title_key, source_id, url, title, thumbnail_url, expires_at)
+VALUES (:kind, :titleKey, :sourceId, :url, :title, :thumbnailUrl, :expiresAt);
+
+delete:
+DELETE FROM recommendation_resolution WHERE kind = :kind AND title_key = :titleKey;

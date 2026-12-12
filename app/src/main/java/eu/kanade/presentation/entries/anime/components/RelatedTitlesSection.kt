@@ -26,7 +26,8 @@ fun RelatedTitlesSection(
     titles: RelatedTitles,
     onRelatedClick: (Anime) -> Unit,
     onRelatedLongClick: (Anime) -> Unit,
-    onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedMediaClick: suspend (RelatedMedia) -> Unit,
+    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
     onSeeAll: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -48,6 +49,7 @@ fun RelatedTitlesSection(
         onRelatedClick = onRelatedClick,
         onRelatedLongClick = onRelatedLongClick,
         onRelatedMediaClick = onRelatedMediaClick,
+        onRelatedMediaLongClick = onRelatedMediaLongClick,
         onSeeAll = onSeeAll,
         modifier = modifier,
     )

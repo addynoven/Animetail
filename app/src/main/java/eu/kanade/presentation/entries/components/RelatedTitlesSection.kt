@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,15 +25,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 import tachiyomi.domain.related.WatchOrder
 import tachiyomi.domain.related.model.RelatedKind
 import tachiyomi.domain.related.model.RelatedMedia
@@ -48,8 +54,8 @@ private val CARD_WIDTH = 96.dp
  * says how many side stories and spin-offs exist, and one row of recommendations. Each section is hidden when it
  * has nothing, so a standalone title shows no order.
  *
- * Entries the source relates come first and open in the source. What a provider (AniList) adds opens a search
- * for the title, like the recommendations screen does.
+ * Entries the source relates come first and open in the source. What a provider (AniList) adds is looked up in the
+ * user's sources and opens the entry; only when nothing matches does it open a search. A long press opens the search.
  *
  * @param L the app's entry model (anime or manga).
  * @param local the source's own relations as (entry, group label) pairs.
@@ -68,13 +74,30 @@ fun <L> RelatedTitlesSectionContent(
     coverOf: (L) -> Any?,
     onRelatedClick: (L) -> Unit,
     onRelatedLongClick: (L) -> Unit,
-    onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedMediaClick: suspend (RelatedMedia) -> Unit,
+    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
     onSeeAll: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val merged = remember(local, titles) { WatchOrder.merge(local, titles, titleOf) }
     val recommendations = remember(localRecommendations, titles) {
         WatchOrder.recommendations(localRecommendations, titles, titleOf = titleOf)
+    }
+
+    // A provider's title has no entry yet: a tap looks for it in the sources (the tile shows a spinner meanwhile).
+    val scope = rememberCoroutineScope()
+    var resolving by remember { mutableStateOf<RelatedMedia?>(null) }
+    val openMedia: (RelatedMedia) -> Unit = { media ->
+        if (resolving == null) {
+            scope.launch {
+                resolving = media
+                try {
+                    onRelatedMediaClick(media)
+                } finally {
+                    resolving = null
+                }
+            }
+        }
     }
 
     if (!merged.hasOrder && recommendations.isEmpty()) return
@@ -84,7 +107,7 @@ fun <L> RelatedTitlesSectionContent(
             SectionTitle(orderTitle)
             // A chain of only "you are here" is not shown: a work with only adaptations has no chain.
             if (merged.chain.any { it !is WatchOrder.Item.External || it.media.kind != RelatedKind.CURRENT }) {
-                ItemsRow(merged.chain, titleOf, coverOf, onRelatedClick, onRelatedLongClick, onRelatedMediaClick)
+                ItemsRow(merged.chain, titleOf, coverOf, onRelatedClick, onRelatedLongClick, openMedia, onRelatedMediaLongClick, resolving)
             }
             if (merged.adaptations.isNotEmpty()) {
                 // Always visible, never folded into the side stories chip.
@@ -99,7 +122,7 @@ fun <L> RelatedTitlesSectionContent(
                         top = MaterialTheme.padding.small,
                     ),
                 )
-                ItemsRow(merged.adaptations, titleOf, coverOf, onRelatedClick, onRelatedLongClick, onRelatedMediaClick)
+                ItemsRow(merged.adaptations, titleOf, coverOf, onRelatedClick, onRelatedLongClick, openMedia, onRelatedMediaLongClick, resolving)
             }
             if (merged.sideStories.isNotEmpty()) {
                 var expanded by rememberSaveable { mutableStateOf(false) }
@@ -128,7 +151,9 @@ fun <L> RelatedTitlesSectionContent(
                         coverOf,
                         onRelatedClick,
                         onRelatedLongClick,
-                        onRelatedMediaClick,
+                        openMedia,
+                        onRelatedMediaLongClick,
+                        resolving,
                     )
                 }
             }
@@ -136,7 +161,7 @@ fun <L> RelatedTitlesSectionContent(
 
         if (recommendations.isNotEmpty()) {
             SectionTitle(stringResource(TLMR.strings.label_recommendations), onSeeAll)
-            ItemsRow(recommendations, titleOf, coverOf, onRelatedClick, onRelatedLongClick, onRelatedMediaClick)
+            ItemsRow(recommendations, titleOf, coverOf, onRelatedClick, onRelatedLongClick, openMedia, onRelatedMediaLongClick, resolving)
         }
     }
 }
@@ -174,6 +199,8 @@ private fun <L> ItemsRow(
     onRelatedClick: (L) -> Unit,
     onRelatedLongClick: (L) -> Unit,
     onRelatedMediaClick: (RelatedMedia) -> Unit,
+    onRelatedMediaLongClick: (RelatedMedia) -> Unit,
+    resolving: RelatedMedia?,
 ) {
     LazyRow(
         contentPadding = PaddingValues(MaterialTheme.padding.small),
@@ -198,6 +225,8 @@ private fun <L> ItemsRow(
                         highlighted = isCurrent,
                         // The open entry is the one thing in the list there is nothing to open for.
                         onClick = if (isCurrent) null else ({ onRelatedMediaClick(item.media) }),
+                        onLongClick = if (isCurrent) null else ({ onRelatedMediaLongClick(item.media) }),
+                        loading = resolving == item.media,
                     )
                 }
             }
@@ -237,6 +266,7 @@ private fun RelatedCard(
     highlighted: Boolean,
     onClick: (() -> Unit)?,
     onLongClick: (() -> Unit)? = null,
+    loading: Boolean = false,
 ) {
     Column(
         modifier = Modifier
@@ -253,14 +283,18 @@ private fun RelatedCard(
                 null
             },
         ) {
-            AsyncImage(
-                model = cover,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(2f / 3f),
-            )
+            Box(contentAlignment = Alignment.Center) {
+                AsyncImage(
+                    model = cover,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(2f / 3f)
+                        .alpha(if (loading) 0.4f else 1f),
+                )
+                if (loading) CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+            }
         }
         if (caption != null) {
             Text(

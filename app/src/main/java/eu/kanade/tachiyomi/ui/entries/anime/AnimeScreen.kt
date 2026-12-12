@@ -44,6 +44,7 @@ import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
 import eu.kanade.presentation.entries.components.SetDateDialog
 import eu.kanade.presentation.entries.components.SetIntervalDialog
+import eu.kanade.presentation.entries.openRecommendation
 import eu.kanade.presentation.more.settings.screen.SettingsTrackingScreen
 import eu.kanade.presentation.more.settings.screen.openSettings
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsGesturesScreen.SkipIntroLengthDialog
@@ -361,7 +362,18 @@ private fun AnimeDetailContent(
             navigator.push(GlobalAnimeSearchRoute(relatedAnime.title))
         },
         onRelatedMediaClick = { media ->
-            // A source (manga, novel) behind the anime is searched in the manga sources.
+            // One tap opens the entry: the title is looked up in the user's sources. A source (manga, novel)
+            // behind the anime is looked up in the manga sources.
+            val manga = media.kind == RelatedKind.SOURCE && !media.isAnime
+            navigator.openRecommendation(
+                context = context,
+                titles = listOf(media.title) + media.synonyms,
+                anime = !manga,
+                preferredSourceId = successState.anime.source.takeIf { !manga },
+            )
+        },
+        onRelatedMediaLongClick = { media ->
+            // Long press: pick the match yourself in the global search.
             if (media.kind == RelatedKind.SOURCE && !media.isAnime) {
                 navigator.push(GlobalMangaSearchRoute(media.title))
             } else {
