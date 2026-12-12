@@ -36,7 +36,7 @@
     <string name="saved_search_update">Update</string>
     <string name="saved_search_updated">Updated saved search</string>
     <string name="pref_category_power_user">Power-user</string>
-    <string name="pref_power_user_summary">Optional Komikku &amp; J2K features (off by default)</string>
+    <string name="pref_power_user_summary">Optional extra features (off by default)</string>
     <string name="pref_power_collapsible_categories">Collapsible categories</string>
     <string name="pref_power_collapsible_categories_summary">Show library categories as a single vertical list with collapsible headers</string>
     <string name="pref_power_dynamic_shortcuts">Dynamic launcher shortcuts</string>
@@ -573,11 +573,12 @@
     <string name="live_refresh_failed">Could not load: %1$s</string>
     <string name="label_novels">Novels</string>
     <!-- Onboarding modes -->
-    <string name="onboarding_mode_heading">How do you want to use the app?</string>
-    <string name="onboarding_mode_advanced_title">I\'m coming from Tachiyomi, Mihon, SY or Aniyomi</string>
-    <string name="onboarding_mode_advanced_description">Keep every setting and screen, just like those apps.</string>
-    <string name="onboarding_mode_simple_title">I just want to read or watch</string>
-    <string name="onboarding_mode_simple_description">A clean app with only what you pick. You can change this any time in Settings.</string>
+    <string name="onboarding_mode_heading">How do you want to use Neon Manga?</string>
+    <string name="onboarding_mode_advanced_title">Full</string>
+    <string name="onboarding_mode_advanced_description">Every setting and screen, for people who like control.</string>
+    <string name="onboarding_mode_simple_title">Simple</string>
+    <string name="onboarding_mode_simple_description">Just read and watch. We set everything up for you.</string>
+    <string name="onboarding_mode_recommended">Recommended</string>
     <string name="onboarding_mode_restore">Restore from a backup</string>
     <string name="onboarding_content_heading">What do you want to use?</string>
     <string name="onboarding_content_description">Only the things you pick show up. You can change this later in Settings.</string>
