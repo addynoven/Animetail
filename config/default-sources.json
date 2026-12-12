@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": 4,
+  "revision": 5,
   "minAppVersionCode": 0,
   "ttlHours": 12,
   "blocked": [],
@@ -9,8 +9,8 @@
       "enabled": true,
       "activeCount": 3,
       "entries": [
-        { "id": "mangadot", "name": "MangaDot", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.en.mangadotnet" },
         { "id": "mangafire", "name": "MangaFire", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.all.mangafire" },
+        { "id": "mangadot", "name": "MangaDot", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.en.mangadotnet" },
         { "id": "atsumaru", "name": "Atsumaru", "kind": "manga", "pkg": "eu.kanade.tachiyomi.extension.en.atsumaru" }
       ]
     },
