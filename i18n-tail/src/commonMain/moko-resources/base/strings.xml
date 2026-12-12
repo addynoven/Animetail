@@ -573,11 +573,12 @@
     <string name="live_refresh_failed">Could not load: %1$s</string>
     <string name="label_novels">Novels</string>
     <!-- Onboarding modes -->
-    <string name="onboarding_mode_heading">How do you want to use the app?</string>
-    <string name="onboarding_mode_advanced_title">I\'m coming from another manga or anime app</string>
-    <string name="onboarding_mode_advanced_description">Keep every setting and screen, just like those apps.</string>
-    <string name="onboarding_mode_simple_title">I just want to read or watch</string>
-    <string name="onboarding_mode_simple_description">A clean app with only what you pick. You can change this any time in Settings.</string>
+    <string name="onboarding_mode_heading">How do you want to use Neon Manga?</string>
+    <string name="onboarding_mode_advanced_title">Full</string>
+    <string name="onboarding_mode_advanced_description">Every setting and screen, for people who like control.</string>
+    <string name="onboarding_mode_simple_title">Simple</string>
+    <string name="onboarding_mode_simple_description">Just read and watch. We set everything up for you.</string>
+    <string name="onboarding_mode_recommended">Recommended</string>
     <string name="onboarding_mode_restore">Restore from a backup</string>
     <string name="onboarding_content_heading">What do you want to use?</string>
     <string name="onboarding_content_description">Only the things you pick show up. You can change this later in Settings.</string>
